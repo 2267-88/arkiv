@@ -8,6 +8,8 @@ declare module 'axios' {
   export interface AxiosRequestConfig {
     /** 401 时不弹提示、不跳登录页（用于页面初始化时静默探测 /auth/me） */
     skipAuthRedirect?: boolean;
+    /** 业务/网络错误不自动弹 ElMessage（由调用方自行展示，如上传面板） */
+    silent?: boolean;
   }
 }
 
@@ -54,20 +56,23 @@ http.interceptors.response.use(
     if (body.code === 0) return body.data as never;
     if (body.code === 40100) {
       if (!response.config.skipAuthRedirect) redirectToLogin('登录已过期，请重新登录');
-    } else {
+    } else if (!response.config.silent) {
       ElMessage.error(body.message || '操作失败');
     }
     return Promise.reject(new BizError(body.code, body.message));
   },
   (error) => {
     const status: number | undefined = error.response?.status;
+    const silent: boolean = Boolean(error.config?.silent);
     if (status === 401) {
       if (!error.config?.skipAuthRedirect) redirectToLogin('登录已过期，请重新登录');
-    } else if (status === 403) {
-      ElMessage.error('没有权限执行此操作');
-    } else {
-      const message: string | undefined = error.response?.data?.message;
-      ElMessage.error(message || '网络异常，请稍后重试');
+    } else if (!silent) {
+      if (status === 403) {
+        ElMessage.error('没有权限执行此操作');
+      } else {
+        const message: string | undefined = error.response?.data?.message;
+        ElMessage.error(message || '网络异常，请稍后重试');
+      }
     }
     return Promise.reject(error);
   },
