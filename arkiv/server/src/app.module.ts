@@ -8,6 +8,7 @@ import { AppConfigModule } from './config/app-config.module';
 import { validateEnv } from './config/env.validation';
 import { LoggingModule } from './logging/logging.module';
 import { SlowRequestLoggingInterceptor } from './logging/slow-request.interceptor';
+import { PrismaModule } from './prisma/prisma.module';
 import { HealthController } from './health/health.controller';
 
 @Module({
@@ -22,6 +23,8 @@ import { HealthController } from './health/health.controller';
     AppConfigModule,
     // T0-4：winston 日志（文件按天轮转 + 控制台）
     LoggingModule,
+    // M1：Prisma + MySQL（PrismaService 全局可注入）
+    PrismaModule,
   ],
   controllers: [HealthController],
   providers: [

@@ -1,0 +1,133 @@
+// 文件管理系统数据模型（M1 / TODO T1-2）
+// 结构变更一律通过迁移：npx prisma migrate dev --name <名称>
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  SUB_ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum FileCategory {
+  IMAGE
+  VIDEO
+  PDF
+  OTHER
+}
+
+enum UploadStatus {
+  UPLOADING
+  COMPLETED
+  CANCELED
+  EXPIRED
+}
+
+/// 账号（F-01~F-13）。不提供删除账号（D13），用 status=DISABLED 代替
+model User {
+  id                 Int        @id @default(autoincrement())
+  username           String     @unique @db.VarChar(50)
+  passwordHash       String     @db.VarChar(100)
+  role               Role       @default(SUB_ADMIN)
+  status             UserStatus @default(ACTIVE)
+  mustChangePassword Boolean    @default(true)
+  failedAttempts     Int        @default(0)
+  lockedUntil        DateTime?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  sessions    Session[]
+  files       File[]
+  uploadTasks UploadTask[]
+
+  @@map("users")
+}
+
+/// 登录会话：id 即 Cookie 值 fms_sid；存库保证重启不掉线、禁用账号可立即踢下线（F-13、4.3）
+model Session {
+  id        String   @id @default(uuid()) @db.Char(36)
+  userId    Int
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+/// 已完成的文件（内容在磁盘 data/files/<storedName>，库只存元数据，5.3）
+model File {
+  id          Int          @id @default(autoincrement())
+  /// 列表显示名；重名自动加 (1)（F-23）
+  displayName String       @db.VarChar(255)
+  /// 磁盘随机名（uuid，无扩展名含义，4.3：原始名只存库）
+  storedName  String       @unique @db.VarChar(64)
+  /// 小写扩展名，不含点；无扩展名时为空串
+  ext         String       @db.VarChar(20)
+  category    FileCategory @default(OTHER)
+  mimeType    String       @db.VarChar(127)
+  /// 字节数；5GB 超过 int32，必须 BigInt（响应拦截器统一转 Number）
+  size        BigInt
+  uploaderId  Int
+  createdAt   DateTime     @default(now())
+
+  uploader     User         @relation(fields: [uploaderId], references: [id])
+  completedFor UploadTask[] @relation("CompletedFile")
+
+  @@index([category])
+  @@index([createdAt])
+  @@index([displayName])
+  @@map("files")
+}
+
+/// 分片上传任务（F-30~F-40）：进度存库，服务重启不丢（F-39）
+model UploadTask {
+  id              String       @id @default(uuid()) @db.Char(36)
+  /// 整文件 MD5 指纹（T5-1）
+  fingerprint     String       @db.VarChar(64)
+  displayName     String       @db.VarChar(255)
+  size            BigInt
+  chunkSize       Int
+  totalChunks     Int
+  status          UploadStatus @default(UPLOADING)
+  uploaderId      Int
+  createdAt       DateTime     @default(now())
+  /// 最后动作时间（供过期清理 F-40）
+  updatedAt       DateTime     @updatedAt
+  completedFileId Int?
+
+  uploader      User     @relation(fields: [uploaderId], references: [id])
+  completedFile File?    @relation("CompletedFile", fields: [completedFileId], references: [id], onDelete: SetNull)
+  chunks        UploadChunk[]
+
+  @@index([fingerprint, status])
+  @@index([status, updatedAt])
+  @@map("upload_tasks")
+}
+
+/// 已上传的分片（F-39/F-42）
+model UploadChunk {
+  taskId String @db.Char(36)
+  index  Int
+  size   Int
+  /// 分片 MD5（十六进制小写，F-42）
+  hash   String @db.VarChar(32)
+
+  task UploadTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, index])
+  @@map("upload_chunks")
+}

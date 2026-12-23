@@ -83,24 +83,24 @@
 
 ## M1 数据库设计与初始化
 
-### T1-1 Prisma 接入 MySQL
-- [ ] `server/` 安装 Prisma，`datasource mysql`，`DATABASE_URL` 形如 `mysql://root:密码@localhost:3306/file_system`
-- [ ] 先确认 MySQL 可连、账号密码正确；如库不存在，手动执行 `CREATE DATABASE file_system DEFAULT CHARSET utf8mb4;`（或在迁移前让 Prisma 创建）
-- [ ] `npx prisma migrate dev --name init` 跑通，生成迁移文件（以后结构变更一律走迁移，不许手改库——4.2）
+### T1-1 Prisma 接入 MySQL ✅ 2026-12-23
+- [x] `server/` 安装 Prisma（6.19.3 稳定线），`datasource mysql`，`DATABASE_URL` 形如 `mysql://root:密码@localhost:3306/file_system`（本机实际值在 server/.env，不进 git）
+- [x] 先确认 MySQL 可连、账号密码正确；已建库 `CREATE DATABASE file_system DEFAULT CHARSET utf8mb4;`（MySQL 8.0.26，mysql.exe 在 `C:\Program Files\MySQL\MySQL Server 8.0\bin`）
+- [x] `npx prisma migrate dev --name init` 跑通，生成迁移文件 `prisma/migrations/20261223090007_init/`（以后结构变更一律走迁移，不许手改库——4.2）
 
-**验收**：`prisma migrate dev` 与 `prisma studio` 都能正常工作。
+**验收**：`prisma migrate dev` 与 `prisma studio` 都能正常工作。（已验证：迁移应用成功、5 张表+索引齐全、prisma studio HTTP 200）
 
-### T1-2 数据模型（4 张核心表 + 会话表）
-- [ ] `User`：id、username（唯一）、passwordHash、role（SUPER_ADMIN/SUB_ADMIN）、status（ACTIVE/DISABLED）、mustChangePassword、failedAttempts、lockedUntil、createdAt、updatedAt
-- [ ] `Session`：id（uuid，即 Cookie 值）、userId、expiresAt、createdAt —— 存 MySQL 的原因：服务重启不掉线；禁用账号能立即踢下线（F-13、4.3）
-- [ ] `File`：id、displayName（列表显示名，重名自动加 (1)）、storedName（磁盘随机名，唯一）、ext、category（IMAGE/VIDEO/PDF/OTHER，按扩展名归类，供 F-55 筛选）、mimeType、size（**BigInt**，5GB 超过 int32）、uploaderId、createdAt
-- [ ] `UploadTask`：id（uuid）、fingerprint（全文件哈希）、displayName、size、chunkSize、totalChunks、status（UPLOADING/COMPLETED/CANCELED/EXPIRED）、uploaderId、updatedAt（最后动作时间，供过期清理 F-40）、completedFileId（合并后指向 File）
-- [ ] `UploadChunk`：复合主键 (taskId, index)，size、hash（分片 MD5，F-42）—— 上传进度存 MySQL，服务重启不丢（F-39）
-- [ ] 索引：`File(category)`、`File(createdAt)`、`File(displayName)`、`UploadTask(fingerprint, status)`
-- [ ] ⚠️ Prisma 的 BigInt 字段序列化 JSON 会报错：在响应拦截器里统一 `BigInt → Number`（5GB 远小于 2^53，安全）
-- [ ] 通用工具：扩展名 → category/mimeType 映射表（含 3.3.1 的格式清单：图片 6 种、视频 mp4/webm/m4v、pdf）
+### T1-2 数据模型（4 张核心表 + 会话表） ✅ 2026-12-23
+- [x] `User`：id、username（唯一）、passwordHash、role（SUPER_ADMIN/SUB_ADMIN）、status（ACTIVE/DISABLED）、mustChangePassword、failedAttempts、lockedUntil、createdAt、updatedAt
+- [x] `Session`：id（uuid，即 Cookie 值）、userId、expiresAt、createdAt —— 存 MySQL 的原因：服务重启不掉线；禁用账号能立即踢下线（F-13、4.3）
+- [x] `File`：id、displayName（列表显示名，重名自动加 (1)）、storedName（磁盘随机名，唯一）、ext、category（IMAGE/VIDEO/PDF/OTHER，按扩展名归类，供 F-55 筛选）、mimeType、size（**BigInt**，5GB 超过 int32）、uploaderId、createdAt
+- [x] `UploadTask`：id（uuid）、fingerprint（全文件哈希）、displayName、size、chunkSize、totalChunks、status（UPLOADING/COMPLETED/CANCELED/EXPIRED）、uploaderId、updatedAt（最后动作时间，供过期清理 F-40）、completedFileId（合并后指向 File）
+- [x] `UploadChunk`：复合主键 (taskId, index)，size、hash（分片 MD5，F-42）—— 上传进度存 MySQL，服务重启不丢（F-39）
+- [x] 索引：`File(category)`、`File(createdAt)`、`File(displayName)`、`UploadTask(fingerprint, status)`（另加 `UploadTask(status, updatedAt)` 给过期清理用、`Session(userId)`/`Session(expiresAt)`）
+- [x] ⚠️ Prisma 的 BigInt 字段序列化 JSON 会报错：在响应拦截器里统一 `BigInt → Number`（5GB 远小于 2^53，安全；`common/utils/sanitize.ts`，已验证 raw stringify 抛错、sanitize 后 5368709120 正常）
+- [x] 通用工具：扩展名 → category/mimeType 映射表（`common/utils/file-type.ts`：图片 6 种、视频 mp4/webm/m4v + mov/mkv/avi/flv 等归 VIDEO、pdf；其余 OTHER + 常见精确 MIME；无扩展名安全返回 OTHER/octet-stream）
 
-**验收**：`prisma migrate dev` 通过；用 prisma studio 能看到全部表；BigInt 序列化无报错。
+**验收**：`prisma migrate dev` 通过；用 prisma studio 能看到全部表；BigInt 序列化无报错。（已验证；`/api/health` 的 db 字段已从占位改为真实 `SELECT 1` 检查，返回 ok）
 
 ---
 
