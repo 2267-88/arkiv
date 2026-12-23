@@ -18,6 +18,7 @@ export const ERRORS = {
   PASSWORD_TOO_WEAK: { code: 10004, message: '密码强度不足' },
   ORIGINAL_PASSWORD_ERROR: { code: 10005, message: '原密码错误' },
   USERNAME_EXISTS: { code: 10006, message: '用户名已存在' },
+  CANNOT_MODIFY_SUPER_ADMIN: { code: 10007, message: '超级管理员账号不允许此操作' },
   // ---- 上传与文件（101xx） ----
   FILE_TOO_LARGE: { code: 10100, message: '文件超过大小限制' },
   DISK_INSUFFICIENT: { code: 10101, message: '磁盘空间不足' },

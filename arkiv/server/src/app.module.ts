@@ -5,6 +5,7 @@ import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AuthGuard } from './auth/auth.guard';
 import { AuthModule } from './auth/auth.module';
+import { RolesGuard } from './auth/roles.guard';
 import { HttpExceptionFilter } from './common/filter/http-exception.filter';
 import { HttpResponseInterceptor } from './common/interceptor/http-response.interceptor';
 import { AppConfigModule } from './config/app-config.module';
@@ -14,6 +15,7 @@ import { LoggingModule } from './logging/logging.module';
 import { SlowRequestLoggingInterceptor } from './logging/slow-request.interceptor';
 import { MaintenanceModule } from './maintenance/maintenance.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
@@ -33,6 +35,8 @@ import { PrismaModule } from './prisma/prisma.module';
     ScheduleModule.forRoot(),
     AuthModule,
     MaintenanceModule,
+    // M3：用户管理（仅超管）
+    UsersModule,
   ],
   controllers: [HealthController],
   providers: [
@@ -47,6 +51,8 @@ import { PrismaModule } from './prisma/prisma.module';
     },
     // T2-4：全局会话守卫（@Public 的接口与 /api/health、/api/docs 放行）
     { provide: APP_GUARD, useClass: AuthGuard },
+    // T3-1：全局角色守卫（在 AuthGuard 之后执行；@Roles 标注的接口校验角色）
+    { provide: APP_GUARD, useClass: RolesGuard },
     // 全局异常过滤器：任何异常统一为 { code, message, data: null }，4xx/5xx 写日志
     { provide: APP_FILTER, useClass: HttpExceptionFilter },
     // 全局响应拦截器：成功统一为 { code: 0, message: 'ok', data }

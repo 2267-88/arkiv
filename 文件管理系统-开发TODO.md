@@ -153,28 +153,29 @@
 
 ---
 
-## M3 用户管理（F-10 ~ F-13，超管专属）
+## M3 用户管理（F-10 ~ F-13，超管专属） ✅ 2026-12-23
 
-### T3-1 服务端角色守卫
-- [ ] `RolesGuard`（`@Roles(SUPER_ADMIN)` 装饰器）：用户管理相关接口仅超管可用；子管理员直接调接口返回 403（4.3：权限必须在服务端校验）
+### T3-1 服务端角色守卫 ✅
+- [x] `RolesGuard` + `@Roles('SUPER_ADMIN')` 装饰器（`auth/roles.guard.ts`、`auth/decorators/roles.decorator.ts`，全局 APP_GUARD 在 AuthGuard 之后执行）：用户管理相关接口仅超管可用；子管理员直接调接口返回 403（`{code:40300, message:'没有权限执行此操作'}`，4.3：权限必须在服务端校验）
 
-**验收**：用子管理员的 Cookie curl 调用户管理接口 → 403。
+**验收**：用子管理员的 Cookie curl 调用户管理接口 → 403。（已验证：子管理员 GET/POST/PUT /api/users* 全部 403，/api/auth/me 正常）
 
-### T3-2 用户管理接口
-- [ ] `GET /api/users`：列表（用户名、状态、创建时间），F-10
-- [ ] `POST /api/users`：新增子管理员（用户名唯一性校验、初始密码、mustChangePassword=true），F-11
-- [ ] `PUT /api/users/:id/password`：重置密码，F-12
-- [ ] `PUT /api/users/:id/status`：禁用/启用；**禁用时删除该用户所有 Session**（立即踢下线，F-13），其文件保留；超管账号不允许被禁用/重置（防自锁）
-- [ ] 不提供删除账号接口（D13，用禁用代替）
+### T3-2 用户管理接口 ✅
+- [x] `GET /api/users`：列表（id、用户名、角色、状态、mustChangePassword、创建时间，**不含 passwordHash**），F-10
+- [x] `POST /api/users`：新增子管理员（用户名唯一性校验 10006、初始密码强度校验 10004、mustChangePassword=true、role=SUB_ADMIN、status=ACTIVE），F-11
+- [x] `PUT /api/users/:id/password`：重置密码，F-12（强度校验、mustChangePassword=true、清零失败计数/锁定、删除该用户所有 Session）
+- [x] `PUT /api/users/:id/status`：禁用/启用；**禁用时删除该用户所有 Session**（立即踢下线，F-13），其文件保留；超管账号不允许被禁用/重置（10007「超级管理员账号不允许此操作」防自锁）；用户不存在 404；status 非法 400
+- [x] 不提供删除账号接口（D13，用禁用代替）
+- [x] audit 埋点：user_create / user_reset_password / user_disable / user_enable
 
-**验收**：新增→重置密码→用新密码登录→禁用→该账号已登录的会话立即 401→再登录被拒→启用后恢复。
+**验收**：新增→重置密码→用新密码登录→禁用→该账号已登录的会话立即 401→再登录被拒→启用后恢复。（全部 curl 验证通过）
 
-### T3-3 前端用户管理页
-- [ ] 仅超管可见的侧边菜单 + 列表页（用户名/状态/创建时间）
-- [ ] 新增用户对话框（用户名+初始密码）、重置密码对话框、禁用/启用确认弹窗（提示"将立即退出其登录"）
-- [ ] 子管理员登录时看不到该菜单（但真正的防线在 T3-1 服务端）
+### T3-3 前端用户管理页 ✅
+- [x] 仅超管可见的侧边菜单（已有）+ 列表页（用户名/角色/状态/创建时间 + 操作列；`src/api/users.ts` + `views/UserManageView.vue`）
+- [x] 新增用户对话框（用户名+初始密码）、重置密码对话框、禁用/启用确认弹窗（提示"将立即退出其登录"）；超管行操作列显示 `—`
+- [x] 子管理员登录时看不到该菜单（但真正的防线在 T3-1 服务端）；直接访问 /users 被路由守卫重定向回 /
 
-**验收**：需求文档 9-2、9-9 完整走通。
+**验收**：需求文档 9-2、9-9 完整走通。（浏览器实测：用户管理列表→新增 zhangsan→重置密码→禁用确认→状态变已禁用→启用恢复→子管理员登录无菜单且 /users 被拦截）
 
 ---
 
