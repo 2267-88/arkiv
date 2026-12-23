@@ -43,14 +43,14 @@
 
 **验收**：目录结构清晰，`git status` 里 `data/`、`.env` 不会被跟踪。（已满足：`data/`、`.venv/`、`.idea/` 均被忽略）
 
-### T0-2 后端 NestJS 骨架
-- [ ] `server/` 初始化 NestJS 项目（TypeScript strict 模式），装好 `@nestjs/config`、`class-validator`、`class-transformer`
-- [ ] 全局 `ValidationPipe`（白名单模式，未知字段剔除）、全局异常过滤器：统一响应 `{ code, message, data }`，统一业务错误码（如 `10001 用户名或密码错误`、`10002 账号被锁定`…），错误码表写在 `server/src/common/errors.ts`
-- [ ] 统一响应拦截器：成功返回 `{ code: 0, message: 'ok', data }`
-- [ ] 接入 Swagger（`@nestjs/swagger`），访问 `/api/docs` 可看接口文档
-- [ ] 健康检查接口 `GET /api/health`：返回 `{ status, db: ok/fail, diskFree }`（先返回 db 状态，磁盘空闲后续 T4-6 补）
+### T0-2 后端 NestJS 骨架 ✅ 2026-12-23
+- [x] `server/` 初始化 NestJS 项目（TypeScript strict 模式），装好 `@nestjs/config`、`class-validator`、`class-transformer`（NestJS 12 线）
+- [x] 全局 `ValidationPipe`（白名单模式，未知字段剔除）、全局异常过滤器：统一响应 `{ code, message, data }`，统一业务错误码（如 `10001 用户名或密码错误`、`10002 账号被锁定`…），错误码表写在 `server/src/common/errors.ts`
+- [x] 统一响应拦截器：成功返回 `{ code: 0, message: 'ok', data }`
+- [x] 接入 Swagger（`@nestjs/swagger`），访问 `/api/docs` 可看接口文档
+- [x] 健康检查接口 `GET /api/health`：返回 `{ status, db, diskFree }`（db 当前为 `unknown` 占位，M1 接 Prisma 后改真实检查；diskFree 由 T4-6 补）
 
-**验收**：`npm run start:dev` 后 `/api/health` 与 `/api/docs` 都能访问，返回格式统一。
+**验收**：`npm run start:dev` 后 `/api/health` 与 `/api/docs` 都能访问，返回格式统一。（已验证：health 返回 `{code:0,...}`，docs 200，未知路由返回统一 404 `{code:40400}`）
 
 ### T0-3 配置文件管理
 - [ ] `server/.env` + `server/.env.example`（example 进 git，.env 不进）：
