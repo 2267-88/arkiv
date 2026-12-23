@@ -1,0 +1,5 @@
+# 自动生成文件（unplugin-auto-import / unplugin-vue-components 维护）
+src/types/
+# 构建产物
+dist/
+node_modules/

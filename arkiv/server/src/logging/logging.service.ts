@@ -33,10 +33,7 @@ export class LoggingService implements NestLoggerService, OnModuleDestroy {
       zippedArchive: false,
     });
 
-    const jsonFileFormat = format.combine(
-      format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss.SSS' }),
-      format.json(),
-    );
+    const jsonFileFormat = format.combine(format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss.SSS' }), format.json());
 
     this.logger = createLogger({
       level: 'info',
@@ -48,11 +45,12 @@ export class LoggingService implements NestLoggerService, OnModuleDestroy {
           format: format.combine(
             format.colorize(),
             format.timestamp({ format: 'HH:mm:ss' }),
-            format.printf(({ timestamp, level, message, context, stack }) =>
-              `${timestamp} ${level}` +
-              `${context ? ` [${String(context)}]` : ''}` +
-              ` ${String(message)}` +
-              `${stack ? `\n${String(stack)}` : ''}`,
+            format.printf(
+              ({ timestamp, level, message, context, stack }) =>
+                `${timestamp} ${level}` +
+                `${context ? ` [${String(context)}]` : ''}` +
+                ` ${String(message)}` +
+                `${stack ? `\n${String(stack)}` : ''}`,
             ),
           ),
         }),
@@ -62,9 +60,7 @@ export class LoggingService implements NestLoggerService, OnModuleDestroy {
     this.auditLogger = createLogger({
       level: 'info',
       defaultMeta: { pid: process.pid },
-      transports: [
-        new DailyRotateFile({ ...rotate('audit'), format: jsonFileFormat }),
-      ],
+      transports: [new DailyRotateFile({ ...rotate('audit'), format: jsonFileFormat })],
     });
   }
 

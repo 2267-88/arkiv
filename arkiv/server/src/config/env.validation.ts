@@ -13,9 +13,7 @@ export function validateEnv(config: Record<string, unknown>): EnvDto {
     return value === undefined || value === null || String(value).trim() === '';
   });
   if (missing.length > 0) {
-    throw new Error(
-      `缺少必填配置项: ${missing.join(', ')}。请在 server/.env 中配置（参考 server/.env.example）`,
-    );
+    throw new Error(`缺少必填配置项: ${missing.join(', ')}。请在 server/.env 中配置（参考 server/.env.example）`);
   }
 
   const dto = plainToInstance(EnvDto, config, { exposeDefaultValues: true });

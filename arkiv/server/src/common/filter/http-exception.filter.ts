@@ -28,9 +28,16 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     if (status >= 500) {
       const stack = exception instanceof Error ? (exception.stack ?? '') : String(exception);
-      this.logging.error(`${request.method} ${request.originalUrl} -> ${status} ${body.message}`, stack, 'HttpException');
+      this.logging.error(
+        `${request.method} ${request.originalUrl} -> ${status} ${body.message}`,
+        stack,
+        'HttpException',
+      );
     } else if (status >= 400) {
-      this.logging.warn(`${request.method} ${request.originalUrl} -> ${status} ${body.code} ${body.message}`, 'HttpException');
+      this.logging.warn(
+        `${request.method} ${request.originalUrl} -> ${status} ${body.code} ${body.message}`,
+        'HttpException',
+      );
     }
 
     response.status(status).json(body);

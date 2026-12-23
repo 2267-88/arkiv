@@ -12,8 +12,6 @@ export interface UnifiedResponse<T = unknown> {
 @Injectable()
 export class HttpResponseInterceptor implements NestInterceptor {
   intercept(_context: ExecutionContext, next: CallHandler): Observable<UnifiedResponse> {
-    return next.handle().pipe(
-      map((data) => ({ code: 0, message: 'ok', data: sanitizeForJson(data) })),
-    );
+    return next.handle().pipe(map((data) => ({ code: 0, message: 'ok', data: sanitizeForJson(data) })));
   }
 }

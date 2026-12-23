@@ -70,14 +70,14 @@
 
 **验收**：触发一个错误后 `logs/` 里能看到按天分文件的结构化日志。（已验证：app/error/audit 三类按天 JSON Lines 文件；500 异常含完整堆栈；404 记 warn；1.2s 慢请求被记录；正常快请求不写请求日志）
 
-### T0-5 前端 Vue 3 骨架（D17）
-- [ ] `web/` 初始化：Vite + Vue 3 + TypeScript + Vue Router + Pinia + Element Plus，按需引入
-- [ ] axios 封装：`withCredentials`、统一解包 `{ code, message, data }`、统一错误提示（ElMessage）、`code !== 0` 时 reject；401 时跳转登录页
-- [ ] Vite 开发代理：`/api` → `http://localhost:3000`（避免开发期跨域，Cookie 同源更省事）
-- [ ] 路由骨架：`/login`、`/`（主布局，含侧边菜单：文件列表、用户管理[仅超管可见]）、路由守卫（未登录跳登录页）
-- [ ] ESLint + Prettier 统一代码规范（前后端各一套，规则一致）
+### T0-5 前端 Vue 3 骨架（D17） ✅ 2026-12-23
+- [x] `web/` 初始化：Vite + Vue 3 + TypeScript + Vue Router + Pinia + Element Plus，按需引入（unplugin-auto-import + unplugin-vue-components）
+- [x] axios 封装：`withCredentials`、统一解包 `{ code, message, data }`、统一错误提示（ElMessage）、`code !== 0` 时 reject；401 时跳转登录页（`src/api/http.ts`，40100 业务码与 HTTP 401 都处理，并发 401 只跳一次）
+- [x] Vite 开发代理：`/api` → `http://localhost:3000`（避免开发期跨域，Cookie 同源更省事；已验证 5173/api/health 代理通）
+- [x] 路由骨架：`/login`、`/`（主布局，含侧边菜单：文件列表、用户管理[仅超管可见]）、路由守卫（未登录跳登录页）；登录页/主布局目前为占位（T2-7 替换为真实登录）
+- [x] ESLint + Prettier 统一代码规范（前后端各一套，规则一致：单引号/分号/printWidth 120/trailingComma all；`npm run lint` 前后端均 0 错误）
 
-**验收**：`npm run dev` 打开页面能看到空主布局和登录占位页；模拟 401 能跳转登录。
+**验收**：`npm run dev` 打开页面能看到空主布局和登录占位页；模拟 401 能跳转登录。（已验证：未登录访问 / 重定向 /login；模拟登录进主布局；/users 菜单跳转；mock 401 → 跳登录页并提示"登录已过期，请重新登录"）
 
 ---
 

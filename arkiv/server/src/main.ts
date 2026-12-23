@@ -21,7 +21,9 @@ async function bootstrap(): Promise<void> {
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('文件管理系统 API')
-    .setDescription('arkiv 文件管理系统接口文档（统一响应 { code, message, data }，业务错误码见 server/src/common/errors.ts）')
+    .setDescription(
+      'arkiv 文件管理系统接口文档（统一响应 { code, message, data }，业务错误码见 server/src/common/errors.ts）',
+    )
     .setVersion('0.1.0')
     .build();
   const document = SwaggerModule.createDocument(app, swaggerConfig);

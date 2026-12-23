@@ -8,8 +8,11 @@
   },
   "scripts": {
     "install:all": "npm --prefix server install && npm --prefix web install",
-    "dev": "echo [arkiv] server/web 未初始化：请先完成 TODO T0-2 / T0-5，之后此脚本将并发启动前后端",
+    "dev": "concurrently -n server,web -c blue,green \"npm --prefix server run start:dev\" \"npm --prefix web run dev\"",
     "build": "npm --prefix web run build",
     "start": "npm --prefix server run start:prod"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.5"
   }
 }
