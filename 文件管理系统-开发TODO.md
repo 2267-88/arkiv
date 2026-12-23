@@ -312,47 +312,47 @@
 
 ---
 
-## M7 在线预览与下载（F-60 ~ F-65、F-70 ~ F-71）
+## M7 在线预览与下载（F-60 ~ F-65、F-70 ~ F-71） ✅ 2026-12-23
 
-### T7-1 下载接口（F-70、F-71）
-- [ ] `GET /api/files/:id/download`：`Content-Disposition: attachment; filename*=UTF-8''<原名>`（中文文件名编码，F-70 保持原名）
-- [ ] **Range 支持**（F-71 断点续传 + 4.1 视频拖进度条的基础）：解析 `Range: bytes=start-end`（含 `bytes=-N`、`bytes=N-` 两种形式），返回 206 + `Content-Range` + `Accept-Ranges: bytes`；用 `fs.createReadStream(path, { start, end })` 流式发送；Range 语法非法时回退 200 全量
-- [ ] 必须登录（AuthGuard 覆盖）；磁盘随机名，接口按 id 找文件，无法路径穿越（4.3）
-- [ ] Range 解析器写成独立函数 + 单元测试
+### T7-1 下载接口（F-70、F-71） ✅
+- [x] `GET /api/files/:id/download`（`src/files/files.controller.ts` + `files.service.ts`）：`Content-Disposition: attachment; filename*=UTF-8''<encodeURIComponent原名>; filename="<ASCII兜底>"`（中文名编码正确，F-70 保持原名；实测 `filename*=UTF-8''%E4%B8%AD%E6%96%87%E6%8A%A5%E5%91%8A.pdf`）
+- [x] **Range 支持**：`src/common/utils/range.ts` 的 `parseRange(header, size)` 解析 `bytes=start-end` / `bytes=start-` / `bytes=-suffix`（单区间；多区间/非法语法 → null 回退 200 全量；越界 → 416 + `Content-Range: bytes */size`）；命中返回 206 + `Content-Range: bytes start-end/size` + Content-Length + `Accept-Ranges: bytes`；`createReadStream(path, {start,end})` 流式 pipe（res close 时 destroy 流）
+- [x] 必须登录（AuthGuard，未登录 401）；按 id 查库取 storedName 拼 `data/files/<storedName>`（随机名，无路径穿越）；文件不存在 404
+- [x] Range 解析器独立函数 + Jest 单元测试（`range.spec.ts` 11 个用例：三种区间/截断/单字节/越界 416/null 语法/多区间/大小写）
 
-**验收**：curl 带 Range 请求返回 206 和正确字节段；浏览器下载大文件中断后（用支持续传的下载器验证）能续传；中文名文件下载后名字正确。
+**验收**：curl 带 Range 请求返回 206 和正确字节段；浏览器下载大文件中断后能续传；中文名文件下载后名字正确。（已验证：29 项 API 断言 + E2E：200 全量内容一致、bytes=0-9/100-/-50/超界截断/非法 Range 200/多区间 200/越界 416、下载事件中文文件名 `中文报告.pdf`、大小一致 33138B）
 
-### T7-2 预览流接口（F-60、F-64、4.3）
-- [ ] `GET /api/files/:id/preview`：仅 **category ∈ {PDF, IMAGE, VIDEO}** 允许 inline 返回，其余类型一律 400"不支持在线预览"（4.3：非白名单一律当附件）
-- [ ] 响应头：正确的 `Content-Type`（mp4/m4v → video/mp4）、`X-Content-Type-Options: nosniff`、`Accept-Ranges: bytes` + Range 支持（视频拖进度条必需，F-63）
-- [ ] 同样走 AuthGuard——**不能通过文件地址绕过登录**（F-64）
+### T7-2 预览流接口（F-60、F-64、4.3） ✅
+- [x] `GET /api/files/:id/preview`：仅 **category ∈ {PDF, IMAGE, VIDEO}** 允许 inline 返回，其余类型 400 + 40001「该格式暂不支持在线预览」（4.3：非白名单一律当附件）
+- [x] 响应头：`Content-Type: file.mimeType`（mp4/m4v → video/mp4）、`Content-Disposition: inline`、`X-Content-Type-Options: nosniff`、`Accept-Ranges: bytes` + Range 支持（与下载共用 streamFile 方法，视频拖进度条 206 实测）
+- [x] 同样走 AuthGuard——未登录 preview/download → 401（实测）
 
-**验收**：未登录直接访问 preview/download → 401；上传一个 .html 改名 .pdf 之外的场景——非白名单类型调 preview 得到 400；视频播放中拖动进度条实际生效（抓包可见 206 请求）。
+**验收**：未登录直接访问 preview/download → 401；非白名单类型调 preview 得到 400；视频播放中拖动进度条实际生效（抓包可见 206 请求）。（已验证：headless Edge 中真实 mp4 拖动进度条 → 请求收到 206，`currentTime` 定位生效）
 
-### T7-3 PDF 预览（F-61）
-- [ ] 安装 `pdfjs-dist`，Vite 下配好 worker；预览弹窗（全屏 dialog）内渲染
-- [ ] 工具栏：上一页/下一页、跳页输入、缩放（+/-/适应宽度）、全屏按钮；窗口内放"下载"按钮（F-60）
+### T7-3 PDF 预览（F-61） ✅
+- [x] 安装 `pdfjs-dist`（6.5.438），Vite worker：`import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'` + `GlobalWorkerOptions.workerSrc = workerUrl`；预览为全屏 el-dialog（`FilePreviewDialog.vue`）；`PdfPreview.vue` 用带 Cookie 的 axios 取 `arraybuffer` → `getDocument({ data })` → `page.render({ canvas, canvasContext, viewport, transform dpr })` 渲染当前页到 canvas；翻页前 cancel 上次 renderTask 防并发渲染
+- [x] 工具栏：上一页/下一页、跳页输入（Enter 跳转并校验范围）、缩放（－/＋/适应宽度）、全屏按钮（`requestFullscreen`）；窗口 header 内放"下载"按钮（F-60）+ 关闭
 
-**验收**：大 PDF（100 页+）翻页流畅，缩放、跳页、全屏可用。
+**验收**：大 PDF（100 页+）翻页流畅，缩放、跳页、全屏可用。（120 页 PDF 实测：首页渲染、下一页 page 2、上一页、跳页 50 Enter、缩放 225%→269%→适应宽度 225%、全屏生效、关闭）
 
-### T7-4 图片预览（F-62）
-- [ ] 支持格式：jpg/jpeg/png/gif/webp/bmp
-- [ ] 用 `viewerjs`（或 Element Plus image-viewer）：缩放、旋转、适应窗口；多图时可在预览内切换
+### T7-4 图片预览（F-62） ✅
+- [x] 支持格式：jpg/jpeg/png/gif/webp/bmp（后端 file-type 映射 IMAGE 分类即全覆盖，preview 按 IMAGE 放行）
+- [x] `FilePreviewDialog.vue` 内置图片查看器：缩放（放大/缩小 1.25 倍）、旋转 90°、适应窗口（按容器与 naturalSize 计算，兼容旋转后宽高）、多图切换（上一张/下一张/计数，取当前列表页 imageFiles 全部图片，从点击的那张开始）；显示缩放百分比
 
-**验收**：6 种格式都能打开，缩放旋转正常。
+**验收**：6 种格式都能打开，缩放旋转正常。（E2E：PNG 加载 naturalWidth>0、放大 100%→125%、旋转 transform 含 rotate(90deg)、适应窗口、多图 2/2→1/2 地址切换；6 种格式均走同一 IMAGE 预览逻辑）
 
-### T7-5 视频预览（F-63）
-- [ ] 原生 `<video controls>`：播放/暂停/进度条/音量/全屏都是原生能力，关键是 T7-2 的 Range 支持让拖动生效
-- [ ] `.mov/.mkv/.avi` 等（3.3.1 ⚠️）：照常尝试 inline 播放；监听 video 的 error 事件 → 显示"当前浏览器不支持该编码，请下载后播放"并提供下载按钮
-- [ ] mp4 注意提示用户：部分 mp4 编码（如 hevc）浏览器也可能不支持，同样走 error 提示
+### T7-5 视频预览（F-63） ✅
+- [x] 原生 `<video controls>`：播放/暂停/进度条/音量/全屏原生能力，靠 T7-2 Range 支持让拖动生效
+- [x] `.mov/.mkv/.avi` 等（3.3.1 ⚠️）：照常尝试 inline 播放（均归 VIDEO 分类可预览）；监听 video error 事件 → 显示「当前浏览器不支持该编码，请下载后播放」+ 下载按钮
+- [x] mp4 部分编码（如 hevc）浏览器不支持时同样走 error 提示
 
-**验收**：mp4/webm 拖动进度条秒响应；放入一个 avi → 出现下载提示而不是黑屏。
+**验收**：mp4/webm 拖动进度条秒响应；放入一个 avi → 出现下载提示而不是黑屏。（真实 mp4 实测：元数据加载（520s/960px）、seek → 206 Range 请求、播放 currentTime 前进；伪造 mp4 → 立即显示下载提示兜底）
 
-### T7-6 不支持预览的格式（F-65）
-- [ ] 点击 Word/Excel/压缩包等文件的"预览"→ 弹窗提示"该格式暂不支持在线预览"，提供下载按钮
-- [ ] 该判断读列表返回的 category，不发无效请求
+### T7-6 不支持预览的格式（F-65） ✅
+- [x] FileListView 点预览时判断 category：非 IMAGE/VIDEO/PDF → `ElMessageBox.confirm('该格式暂不支持在线预览', '提示', { confirmButtonText: '下载', cancelButtonText: '关闭' })`；点下载触发浏览器附件下载
+- [x] 判断读列表返回的 category，不发无效 preview 请求（E2E 抓包确认 0 次 preview 请求）
 
-**验收**：docx 点击预览出现提示与下载按钮。
+**验收**：docx 点击预览出现提示与下载按钮。（E2E：资料.docx 弹提示、点下载下载文件名正确内容一致）
 
 ---
 

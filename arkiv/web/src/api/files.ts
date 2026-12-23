@@ -28,6 +28,16 @@ export interface FileListQuery {
   keyword?: string;
 }
 
+/** 文件下载直链（Cookie 自动带上；T7-1 服务端支持 Range/Range 续传） */
+export function downloadUrl(id: number): string {
+  return `/api/files/${id}/download`;
+}
+
+/** 在线预览流地址（T7-2：仅 PDF/图片/视频允许 inline，支持 Range） */
+export function previewUrl(id: number): string {
+  return `/api/files/${id}/preview`;
+}
+
 /** 文件列表（T6-1）：分页/排序/类型筛选/关键字搜索；silent：轮询失败不弹提示 */
 export function listFiles(query: FileListQuery): Promise<FileListResult> {
   const params: Record<string, string | number> = {

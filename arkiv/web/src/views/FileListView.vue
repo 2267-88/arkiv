@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import type { Component } from 'vue';
-import { ElMessage } from 'element-plus';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import 'element-plus/theme-chalk/el-message-box.css';
+import 'element-plus/theme-chalk/el-overlay.css';
 import { Document as DocumentIcon, Files, Picture, Search, VideoPlay } from '@element-plus/icons-vue';
 import * as filesApi from '../api/files';
+import { downloadUrl } from '../api/files';
 import type { FileCategory, FileListItem } from '../api/files';
+import FilePreviewDialog from '../components/FilePreviewDialog.vue';
 import { fileEvents } from '../utils/events';
 import { formatBytes, formatDateTime } from '../utils/format';
 
@@ -124,15 +128,34 @@ function onVisibilityChange(): void {
   }
 }
 
-// ---- 操作列：预览（M7）/ 删除（M8）先占位；下载为直达链接（Cookie 自动带上，T7-1 实现接口） ----
-function onPreview(row: FileListItem): void {
-  ElMessage.info(`「${row.displayName}」在线预览将在 M7 实现`);
+// ---- 操作列 ----
+// 预览（M7）：PDF/图片/视频打开预览弹窗；其余格式提示不支持并提供下载（F-65），不发无效请求
+const previewVisible = ref(false);
+const previewFile = ref<FileListItem | null>(null);
+const imageFiles = computed(() => files.value.filter((item) => item.category === 'IMAGE'));
+
+const PREVIEWABLE: FileCategory[] = ['PDF', 'IMAGE', 'VIDEO'];
+async function onPreview(row: FileListItem): Promise<void> {
+  if (PREVIEWABLE.includes(row.category)) {
+    previewFile.value = row;
+    previewVisible.value = true;
+    return;
+  }
+  try {
+    await ElMessageBox.confirm('该格式暂不支持在线预览', '提示', {
+      confirmButtonText: '下载',
+      cancelButtonText: '关闭',
+      type: 'info',
+    });
+    // 走浏览器下载（Content-Disposition: attachment，不跳页）
+    window.location.href = downloadUrl(row.id);
+  } catch {
+    // 点击关闭
+  }
 }
+// 删除（M8 接入）
 function onDelete(row: FileListItem): void {
   ElMessage.info(`「${row.displayName}」删除功能将在 M8 实现`);
-}
-function downloadUrl(row: FileListItem): string {
-  return `/api/files/${row.id}/download`;
 }
 
 // ---- 表格 slot 的 row 是 DefaultRow（Record<PropertyKey, unknown>），统一收窄 ----
@@ -228,7 +251,7 @@ onBeforeUnmount(() => {
       <el-table-column label="操作" width="200" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="onPreview(asFile(row))">预览</el-button>
-          <a class="download-link" :href="downloadUrl(asFile(row))">下载</a>
+          <a class="download-link" :href="downloadUrl(asFile(row).id)">下载</a>
           <el-button link type="danger" @click="onDelete(asFile(row))">删除</el-button>
         </template>
       </el-table-column>
@@ -249,6 +272,8 @@ onBeforeUnmount(() => {
         @size-change="onPageSizeChange"
       />
     </div>
+
+    <FilePreviewDialog v-model="previewVisible" :file="previewFile" :image-files="imageFiles" />
   </div>
 </template>
 

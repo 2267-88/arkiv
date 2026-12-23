@@ -1,5 +1,11 @@
-import { Injectable } from '@nestjs/common';
-import { FileCategory, Prisma } from '@prisma/client';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { File as FileRow, FileCategory, Prisma } from '@prisma/client';
+import { Request, Response } from 'express';
+import { createReadStream } from 'node:fs';
+import { access } from 'node:fs/promises';
+import { join } from 'node:path';
+import { parseRange } from '../common/utils/range';
+import { AppConfigService } from '../config/app-config.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { FileTypeFilter, QueryFilesDto } from './dto/query-files.dto';
 
@@ -25,11 +31,17 @@ const TYPE_TO_CATEGORY: Record<Exclude<FileTypeFilter, 'all'>, FileCategory> = {
   other: 'OTHER',
 };
 
-/** 文件列表（T6-1，F-50/F-52/F-53/F-55/F-56） */
+/** 允许 inline 预览的类别（T7-2 / 需求 4.3：非白名单一律当附件） */
+const PREVIEWABLE_CATEGORIES: readonly FileCategory[] = ['PDF', 'IMAGE', 'VIDEO'];
+
 @Injectable()
 export class FilesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: AppConfigService,
+  ) {}
 
+  /** 文件列表（T6-1，F-50/F-52/F-53/F-55/F-56） */
   async list(query: QueryFilesDto): Promise<FileListResult> {
     const { page, pageSize, sort, order, type } = query;
 
@@ -66,5 +78,84 @@ export class FilesService {
         createdAt: row.createdAt,
       })),
     };
+  }
+
+  /** T7-1 下载（F-70/F-71）：attachment 原始文件名 + Range 断点续传 */
+  async download(id: number, req: Request, res: Response): Promise<void> {
+    const { file, filePath } = await this.resolveFile(id);
+    this.streamFile(req, res, file, filePath, false);
+  }
+
+  /** T7-2 预览流（F-60/F-64）：仅 PDF / 图片 / 视频允许 inline，其余 400；支持 Range（视频拖进度条） */
+  async preview(id: number, req: Request, res: Response): Promise<void> {
+    const { file, filePath } = await this.resolveFile(id);
+    if (!PREVIEWABLE_CATEGORIES.includes(file.category)) {
+      throw new BadRequestException('该格式暂不支持在线预览');
+    }
+    this.streamFile(req, res, file, filePath, true);
+  }
+
+  private async resolveFile(id: number): Promise<{ file: FileRow; filePath: string }> {
+    const file = await this.prisma.file.findUnique({ where: { id } });
+    if (!file) {
+      throw new NotFoundException('文件不存在');
+    }
+    // 磁盘随机名（storedName 来自数据库，不含路径分隔符，无法路径穿越）
+    const filePath = join(this.config.filesDir, file.storedName);
+    try {
+      await access(filePath);
+    } catch {
+      throw new NotFoundException('文件不存在');
+    }
+    return { file, filePath };
+  }
+
+  /** 流式发送文件（支持单区间 Range：206/416，否则 200 全量），全程 createReadStream 不占内存 */
+  private streamFile(req: Request, res: Response, file: FileRow, filePath: string, inline: boolean): void {
+    const size = Number(file.size);
+    const disposition = `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(
+      file.displayName,
+    )}; filename="${this.asciiFallback(file.displayName)}"`;
+
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader('Content-Disposition', disposition);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Accept-Ranges', 'bytes');
+
+    const range = parseRange(req.headers.range, size);
+    if (range === 'unsatisfiable') {
+      res.status(416);
+      res.setHeader('Content-Range', `bytes */${size}`);
+      res.end();
+      return;
+    }
+
+    const start = range ? range.start : 0;
+    const end = range ? range.end : Math.max(0, size - 1);
+    if (range) {
+      res.status(206);
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${size}`);
+    } else {
+      res.status(200);
+    }
+    res.setHeader('Content-Length', String(Math.max(0, end - start + 1)));
+
+    const stream = createReadStream(filePath, range ? { start, end } : undefined);
+    stream.on('error', () => {
+      if (!res.headersSent) {
+        res.status(500).end();
+      } else {
+        res.destroy();
+      }
+    });
+    res.on('close', () => {
+      stream.destroy();
+    });
+    stream.pipe(res);
+  }
+
+  /** Content-Disposition 的 ASCII 兜底文件名（避免引号/反斜杠破坏头部） */
+  private asciiFallback(name: string): string {
+    return name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
   }
 }
