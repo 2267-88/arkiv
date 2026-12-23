@@ -1,5 +1,6 @@
-import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
+import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { LoggingService } from '../../logging/logging.service';
 import { BusinessException } from '../business-exception';
 import { codeForHttpStatus, ERRORS } from '../errors';
 
@@ -11,13 +12,13 @@ interface UnifiedErrorBody {
 
 /**
  * 全局异常过滤器：任何异常统一为 { code, message, data: null }。
- * - 业务异常（bizError/BusinessException）：HTTP 200 + 业务码
- * - HttpException：保持原 HTTP 状态，code 按 HTTP_STATUS_TO_CODE 映射
+ * - 业务异常（BusinessException）：HTTP 200 + 业务码（正常业务失败，不写请求日志）
+ * - HttpException：保持原 HTTP 状态，code 按 HTTP_STATUS_TO_CODE 映射；4xx 记 warn、5xx 记 error
  * - 未知异常：HTTP 500 + 50000，记录堆栈
  */
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
-  private readonly logger = new Logger('HttpException');
+  constructor(private readonly logging: LoggingService) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
@@ -27,7 +28,9 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     if (status >= 500) {
       const stack = exception instanceof Error ? (exception.stack ?? '') : String(exception);
-      this.logger.error(`${request.method} ${request.url} -> ${status} ${body.message}\n${stack}`);
+      this.logging.error(`${request.method} ${request.originalUrl} -> ${status} ${body.message}`, stack, 'HttpException');
+    } else if (status >= 400) {
+      this.logging.warn(`${request.method} ${request.originalUrl} -> ${status} ${body.code} ${body.message}`, 'HttpException');
     }
 
     response.status(status).json(body);

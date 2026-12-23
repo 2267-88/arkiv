@@ -63,12 +63,12 @@
 
 **验收**：改 `.env` 里的端口/限制值，重启后生效；敏感信息不出现在代码和 git 里。（已验证：PORT 3000→3001 生效；删 DATABASE_URL 启动报「缺少必填配置项: DATABASE_URL」；.env 未被 git 跟踪。MySQL 真实密码尚未配置，M1 前需要用户提供）
 
-### T0-4 日志（4.4）
-- [ ] 接入 `winston` + `winston-daily-rotate-file`：日志写 `logs/`，按天轮转，保留 14 天（可配置），自动清理旧文件
-- [ ] 记录：错误（含堆栈）、关键操作（登录成功/失败、上传完成、删除、用户增禁）各一行结构化 JSON
-- [ ] 请求日志只记错误和慢请求（>1s），避免刷屏
+### T0-4 日志（4.4） ✅ 2026-12-23
+- [x] 接入 `winston` + `winston-daily-rotate-file`：日志写 `logs/`，按天轮转，保留 14 天（可配置 `LOG_RETENTION_DAYS`），自动清理旧文件
+- [x] 记录：错误（含堆栈）、关键操作（登录成功/失败、上传完成、删除、用户增禁）各一行结构化 JSON —— 基础设施就绪（`LoggingService.audit(event, data)` 写 `logs/audit-*.log`），具体埋点在 M2+ 各任务里加；启动事件 `server_start` 已验证
+- [x] 请求日志只记错误和慢请求（>1s，阈值可配置 `SLOW_REQUEST_MS`），避免刷屏（`SlowRequestLoggingInterceptor` + 异常过滤器记 4xx warn / 5xx error 含堆栈）
 
-**验收**：触发一个错误后 `logs/` 里能看到按天分文件的结构化日志。
+**验收**：触发一个错误后 `logs/` 里能看到按天分文件的结构化日志。（已验证：app/error/audit 三类按天 JSON Lines 文件；500 异常含完整堆栈；404 记 warn；1.2s 慢请求被记录；正常快请求不写请求日志）
 
 ### T0-5 前端 Vue 3 骨架（D17）
 - [ ] `web/` 初始化：Vite + Vue 3 + TypeScript + Vue Router + Pinia + Element Plus，按需引入

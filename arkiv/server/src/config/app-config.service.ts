@@ -66,4 +66,14 @@ export class AppConfigService {
   get uploadsDir(): string {
     return resolve(this.dataDir, 'uploads');
   }
+
+  /** 日志保留天数（T0-4） */
+  get logRetentionDays(): number {
+    return this.config.get('LOG_RETENTION_DAYS', { infer: true });
+  }
+
+  /** 慢请求阈值毫秒（T0-4） */
+  get slowRequestMs(): number {
+    return this.config.get('SLOW_REQUEST_MS', { infer: true });
+  }
 }

@@ -70,4 +70,17 @@ export class EnvDto {
   /** 数据目录，相对 server 运行目录（指向 arkiv/data） */
   @IsString()
   DATA_DIR: string = '../data';
+
+  /** 日志保留天数（T0-4，按天轮转自动清理旧文件） */
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  LOG_RETENTION_DAYS: number = 14;
+
+  /** 慢请求阈值毫秒（T0-4：请求日志只记错误和慢请求） */
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  SLOW_REQUEST_MS: number = 1000;
 }

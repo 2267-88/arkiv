@@ -6,6 +6,8 @@ import { HttpExceptionFilter } from './common/filter/http-exception.filter';
 import { HttpResponseInterceptor } from './common/interceptor/http-response.interceptor';
 import { AppConfigModule } from './config/app-config.module';
 import { validateEnv } from './config/env.validation';
+import { LoggingModule } from './logging/logging.module';
+import { SlowRequestLoggingInterceptor } from './logging/slow-request.interceptor';
 import { HealthController } from './health/health.controller';
 
 @Module({
@@ -18,6 +20,8 @@ import { HealthController } from './health/health.controller';
       validate: validateEnv,
     }),
     AppConfigModule,
+    // T0-4：winston 日志（文件按天轮转 + 控制台）
+    LoggingModule,
   ],
   controllers: [HealthController],
   providers: [
@@ -30,10 +34,12 @@ import { HealthController } from './health/health.controller';
         transformOptions: { enableImplicitConversion: true },
       }),
     },
-    // 全局异常过滤器：任何异常统一为 { code, message, data: null }
+    // 全局异常过滤器：任何异常统一为 { code, message, data: null }，4xx/5xx 写日志
     { provide: APP_FILTER, useClass: HttpExceptionFilter },
     // 全局响应拦截器：成功统一为 { code: 0, message: 'ok', data }
     { provide: APP_INTERCEPTOR, useClass: HttpResponseInterceptor },
+    // 请求日志只记慢请求（错误由过滤器记录，需求 4.4）
+    { provide: APP_INTERCEPTOR, useClass: SlowRequestLoggingInterceptor },
   ],
 })
 export class AppModule {}
