@@ -52,16 +52,16 @@
 
 **验收**：`npm run start:dev` 后 `/api/health` 与 `/api/docs` 都能访问，返回格式统一。（已验证：health 返回 `{code:0,...}`，docs 200，未知路由返回统一 404 `{code:40400}`）
 
-### T0-3 配置文件管理
-- [ ] `server/.env` + `server/.env.example`（example 进 git，.env 不进）：
+### T0-3 配置文件管理 ✅ 2026-12-23
+- [x] `server/.env` + `server/.env.example`（example 进 git，.env 不进）：
   - `DATABASE_URL`（MySQL 连接串）、`PORT`
   - `SUPER_ADMIN_INITIAL_PASSWORD`（可选，F-03）
   - `MAX_FILE_SIZE=5368709120`（5GB，F-22/D12）、`CHUNK_SIZE=5242880`（5MB）、`UPLOAD_CONCURRENCY=3`
   - `LOGIN_MAX_FAILS=5`、`LOCK_MINUTES=15`（F-06）、`SESSION_HOURS=24`（F-04）
-  - `UPLOAD_EXPIRE_HOURS=24`（F-40）、`DATA_DIR=./data`
-- [ ] 写一个 `ConfigService` 封装，全部配置集中读取 + 启动时校验必填项，缺失时启动报错并提示缺哪个
+  - `UPLOAD_EXPIRE_HOURS=24`（F-40）、`DATA_DIR=./data`（实际用 `DATA_DIR=../data`：相对 server 运行目录，指向 arkiv/data）
+- [x] 写一个 `ConfigService` 封装，全部配置集中读取 + 启动时校验必填项，缺失时启动报错并提示缺哪个（`AppConfigService` 类型化 getter；class-validator 校验模型 env.dto.ts）
 
-**验收**：改 `.env` 里的端口/限制值，重启后生效；敏感信息不出现在代码和 git 里。
+**验收**：改 `.env` 里的端口/限制值，重启后生效；敏感信息不出现在代码和 git 里。（已验证：PORT 3000→3001 生效；删 DATABASE_URL 启动报「缺少必填配置项: DATABASE_URL」；.env 未被 git 跟踪。MySQL 真实密码尚未配置，M1 前需要用户提供）
 
 ### T0-4 日志（4.4）
 - [ ] 接入 `winston` + `winston-daily-rotate-file`：日志写 `logs/`，按天轮转，保留 14 天（可配置），自动清理旧文件

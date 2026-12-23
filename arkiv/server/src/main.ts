@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { AppConfigService } from './config/app-config.service';
 
 async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
@@ -21,11 +22,10 @@ async function bootstrap(): Promise<void> {
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup('api/docs', app, document);
 
-  // T0-3 接入 ConfigService 后改为从配置读取
-  const port = Number(process.env.PORT) || 3000;
-  await app.listen(port);
-  logger.log(`接口已就绪: http://localhost:${port}/api/health`);
-  logger.log(`接口文档:   http://localhost:${port}/api/docs`);
+  const config = app.get(AppConfigService);
+  await app.listen(config.port);
+  logger.log(`接口已就绪: http://localhost:${config.port}/api/health`);
+  logger.log(`接口文档:   http://localhost:${config.port}/api/docs`);
 }
 
 void bootstrap();
