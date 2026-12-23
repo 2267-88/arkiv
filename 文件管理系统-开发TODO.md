@@ -279,35 +279,36 @@
 
 ---
 
-## M6 文件列表（F-50 ~ F-56）
+## M6 文件列表（F-50 ~ F-56） ✅ 2026-12-23
 
-### T6-1 列表接口（F-50、F-52、F-53、F-55、F-56）
-- [ ] `GET /api/files?page=1&pageSize=20&sort=createdAt&order=desc&type=all&keyword=`
-  - 排序字段白名单：createdAt（默认 desc）/ displayName / size；类型筛选：all/image/video/pdf/other（按 category 字段）；关键字：displayName LIKE
-  - 返回 `{ total, list: [{ id, displayName, category, size, uploaderUsername, createdAt }] }`（join users 取上传人）
-- [ ] 参数校验：pageSize 上限 100、page ≥ 1
+### T6-1 列表接口（F-50、F-52、F-53、F-55、F-56） ✅
+- [x] `GET /api/files?page=1&pageSize=20&sort=createdAt&order=desc&type=all&keyword=`（`src/files/` module/controller/service + `dto/query-files.dto.ts`，AuthGuard 下登录即可访问）
+  - 排序字段白名单：createdAt（默认 desc）/ displayName / size；类型筛选：all/image/video/pdf/other（映射 category：IMAGE/VIDEO/PDF/OTHER）；关键字：displayName contains（LIKE，去首尾空格，空串忽略）
+  - 返回 `{ total, list: [{ id, displayName, category, size, uploaderUsername, createdAt }] }`（Prisma include uploader.username；size BigInt 经响应拦截器转 Number）
+- [x] 参数校验（DTO：@IsOptional/@Type/@IsInt/@Min/@Max/@IsIn/@MaxLength）：page≥1、pageSize 1~100、sort/order/type 白名单、keyword≤100；非法 400 + 40001
 
-**验收**：curl 各参数组合排序/筛选/搜索结果正确。
+**验收**：curl 各参数组合排序/筛选/搜索结果正确。（26 项断言全过：默认排序/字段、三字段 asc/desc、type 各值、keyword 单用与组合、分页 10/10/5 不重不漏、6 种非法参数 400、未登录 401）
 
-### T6-2 列表页（F-50、F-51、F-52、F-53）
-- [ ] Element Plus 表格：类型图标、文件名、大小（人性化显示 MB/GB）、上传人、上传时间
-- [ ] 操作列：预览 / 下载 / 删除（删除接 T8，先占位）
-- [ ] 点列头排序（对应接口排序）、底部分页
-- [ ] 下载按钮直接 `<a href="/api/files/:id/download">`（Cookie 自动带上）
+### T6-2 列表页（F-50、F-51、F-52、F-53） ✅
+- [x] Element Plus 表格（`views/FileListView.vue` + `api/files.ts`）：类型图标（category→Picture/VideoPlay/Document/Files 图标）、文件名、大小（formatBytes 人性化 MB/GB）、上传人、上传时间（formatDateTime YYYY-MM-DD HH:mm:ss）
+- [x] 操作列：预览 / 下载 / 删除（预览与删除当前 ElMessage 占位提示"M7/M8 实现"，M7/M8 接入）
+- [x] 点列头排序（`sortable="custom"` + `@sort-change` → 接口 sort/order；文件名/大小/上传时间三列；取消排序回默认 createdAt desc）、底部分页 el-pagination（total/sizes/prev/pager/next/jumper，pageSize 10/20/50/100）
+- [x] 下载按钮直接 `<a :href="/api/files/:id/download">`（Cookie 自动带上；接口在 T7-1 实现）
+- [x] 顺手修复：上传面板显示时主内容区右移让位（MainLayout `.main-with-upload-panel` padding-right 400px），避免浮层面板遮挡表格操作列
 
-**验收**：上传几个不同类型文件后列表展示、排序、翻页正常。
+**验收**：上传几个不同类型文件后列表展示、排序、翻页正常。（headless Edge E2E：25 条种子数据 20 行/页、第 2 页 5 行、三列排序升/降/复位、下载链接 href 正确）
 
-### T6-3 类型筛选与搜索（F-55、F-56 **P1**）
-- [ ] 顶部筛选 Tab 或下拉：全部/图片/视频/PDF/其他
-- [ ] 搜索框：回车或防抖 300ms 触发，与筛选、分页状态叠加
+### T6-3 类型筛选与搜索（F-55、F-56 **P1**） ✅
+- [x] 顶部筛选 el-radio-group：全部/图片/视频/PDF/其他（切换重置 page=1 并重新查询）
+- [x] 搜索框：@input 防抖 300ms + Enter 立即触发 + clearable 清空即搜；与筛选/排序/分页状态叠加（变化重置 page=1）
 
-**验收**：筛选+搜索+排序组合使用结果正确。
+**验收**：筛选+搜索+排序组合使用结果正确。（E2E：图片 2/PDF 3/视频 2/其他 18/全部 25；搜索 report→3 且与 PDF 叠加仍 3；防抖输入 sample-1 → 7 条）
 
-### T6-4 自动刷新（F-54）
-- [ ] 上传合并成功事件 → 刷新列表（T5-5）
-- [ ] 轻量轮询（30s，仅当页面可见时）兜底其他用户上传的文件；页面隐藏时暂停轮询
+### T6-4 自动刷新（F-54） ✅
+- [x] 上传合并成功事件 → `fileEvents.on('file-uploaded', ...)` 立即 `fetchFiles({silent:true})` 刷新列表（onBeforeUnmount 取消订阅）
+- [x] 轻量轮询 30s（`setInterval`），仅当 `document.visibilityState === 'visible'` 时请求；`visibilitychange` 监听：隐藏时停表、恢复可见时立即刷新并重启轮询；组件卸载清理
 
-**验收**：自己传完立刻出现；另一个浏览器传的 30s 内出现。
+**验收**：自己传完立刻出现；另一个浏览器传的 30s 内出现。（E2E：拖入上传完成后列表首行立即出现 fresh-upload.txt；绕过前端直接插入 DB 的一行在 ~24-29s 后自动出现）
 
 ---
 

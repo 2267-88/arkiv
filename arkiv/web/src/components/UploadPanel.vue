@@ -2,30 +2,11 @@
 import { onMounted } from 'vue';
 import { useUploadStore } from '../stores/upload';
 import type { UploadItem } from '../stores/upload';
+import { formatBytes, formatEta } from '../utils/format';
 
 const upload = useUploadStore();
 
 onMounted(() => upload.init());
-
-function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) return '-';
-  if (bytes < 1024) return `${Math.round(bytes)} B`;
-  const units = ['KB', 'MB', 'GB', 'TB'];
-  let value = bytes;
-  let index = -1;
-  do {
-    value /= 1024;
-    index += 1;
-  } while (value >= 1024 && index < units.length - 1);
-  return `${value >= 100 ? Math.round(value) : Math.round(value * 10) / 10} ${units[index]}`;
-}
-
-function formatEta(seconds: number): string {
-  if (seconds < 60) return `${seconds} 秒`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} 分 ${seconds % 60} 秒`;
-  return `${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分`;
-}
 
 function percent(item: UploadItem): number {
   if (item.status === 'hashing') return Math.min(100, Math.floor(item.hashProgress));

@@ -1,10 +1,307 @@
 <script setup lang="ts">
-// 占位页：文件列表（分页/排序/筛选/搜索/自动刷新）在 M6 实现
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import type { Component } from 'vue';
+import { ElMessage } from 'element-plus';
+import { Document as DocumentIcon, Files, Picture, Search, VideoPlay } from '@element-plus/icons-vue';
+import * as filesApi from '../api/files';
+import type { FileCategory, FileListItem } from '../api/files';
+import { fileEvents } from '../utils/events';
+import { formatBytes, formatDateTime } from '../utils/format';
+
+type SortField = 'createdAt' | 'displayName' | 'size';
+type TypeFilter = 'all' | 'image' | 'video' | 'pdf' | 'other';
+
+const loading = ref(false);
+const files = ref<FileListItem[]>([]);
+const total = ref(0);
+const query = reactive({
+  page: 1,
+  pageSize: 20,
+  sort: 'createdAt' as SortField,
+  order: 'desc' as 'asc' | 'desc',
+  type: 'all' as TypeFilter,
+  keyword: '',
+});
+const searchInput = ref('');
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
+let pollTimer: ReturnType<typeof setInterval> | null = null;
+let unsubscribeUploaded: (() => void) | null = null;
+
+const hasFiles = computed(() => files.value.length > 0);
+
+async function fetchFiles(options: { silent?: boolean } = {}): Promise<void> {
+  if (!options.silent) loading.value = true;
+  try {
+    const result = await filesApi.listFiles({
+      page: query.page,
+      pageSize: query.pageSize,
+      sort: query.sort,
+      order: query.order,
+      type: query.type,
+      keyword: query.keyword.trim() || undefined,
+    });
+    files.value = result.list;
+    total.value = result.total;
+  } catch {
+    // 列表接口 silent：错误不弹全局提示（轮询失败不打扰）
+  } finally {
+    if (!options.silent) loading.value = false;
+  }
+}
+
+// ---- 列头排序（对应接口 sort/order，服务端排序） ----
+interface SortChangeParams {
+  prop: string | null;
+  order: 'ascending' | 'descending' | null;
+}
+function onSortChange({ prop, order }: SortChangeParams): void {
+  if (!prop || !order) {
+    query.sort = 'createdAt';
+    query.order = 'desc';
+  } else if (prop === 'createdAt' || prop === 'displayName' || prop === 'size') {
+    query.sort = prop;
+    query.order = order === 'ascending' ? 'asc' : 'desc';
+  }
+  query.page = 1;
+  void fetchFiles();
+}
+
+// ---- 分页 ----
+function onPageChange(): void {
+  void fetchFiles();
+}
+function onPageSizeChange(): void {
+  query.page = 1;
+  void fetchFiles();
+}
+
+// ---- 类型筛选（F-55） ----
+function onTypeChange(): void {
+  query.page = 1;
+  void fetchFiles();
+}
+
+// ---- 搜索（F-56）：防抖 300ms + Enter 立即触发 ----
+function scheduleSearch(): void {
+  if (searchTimer) clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    applySearch();
+  }, 300);
+}
+function applySearch(): void {
+  if (searchTimer) {
+    clearTimeout(searchTimer);
+    searchTimer = null;
+  }
+  const keyword = searchInput.value.trim();
+  if (keyword === query.keyword) return;
+  query.keyword = keyword;
+  query.page = 1;
+  void fetchFiles();
+}
+
+// ---- 自动刷新（T6-4/F-54）：上传完成事件立即刷新 + 30s 可见性轮询 ----
+function startPolling(): void {
+  if (pollTimer) return;
+  pollTimer = setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      void fetchFiles({ silent: true });
+    }
+  }, 30_000);
+}
+function stopPolling(): void {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+}
+function onVisibilityChange(): void {
+  if (document.visibilityState === 'visible') {
+    void fetchFiles({ silent: true });
+    startPolling();
+  } else {
+    stopPolling();
+  }
+}
+
+// ---- 操作列：预览（M7）/ 删除（M8）先占位；下载为直达链接（Cookie 自动带上，T7-1 实现接口） ----
+function onPreview(row: FileListItem): void {
+  ElMessage.info(`「${row.displayName}」在线预览将在 M7 实现`);
+}
+function onDelete(row: FileListItem): void {
+  ElMessage.info(`「${row.displayName}」删除功能将在 M8 实现`);
+}
+function downloadUrl(row: FileListItem): string {
+  return `/api/files/${row.id}/download`;
+}
+
+// ---- 表格 slot 的 row 是 DefaultRow（Record<PropertyKey, unknown>），统一收窄 ----
+function asFile(row: Record<PropertyKey, unknown>): FileListItem {
+  return row as unknown as FileListItem;
+}
+function categoryIcon(category: FileCategory): Component {
+  switch (category) {
+    case 'IMAGE':
+      return Picture;
+    case 'VIDEO':
+      return VideoPlay;
+    case 'PDF':
+      return DocumentIcon;
+    default:
+      return Files;
+  }
+}
+
+onMounted(() => {
+  void fetchFiles();
+  if (document.visibilityState === 'visible') startPolling();
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  // T6-4/T5-5：上传合并校验通过后列表自动出现新文件
+  unsubscribeUploaded = fileEvents.on('file-uploaded', () => {
+    void fetchFiles({ silent: true });
+  });
+});
+
+onBeforeUnmount(() => {
+  stopPolling();
+  document.removeEventListener('visibilitychange', onVisibilityChange);
+  unsubscribeUploaded?.();
+  unsubscribeUploaded = null;
+  if (searchTimer) clearTimeout(searchTimer);
+});
 </script>
 
 <template>
-  <div>
-    <h2>文件列表</h2>
-    <el-empty description="文件列表功能将在 M6 实现（当前为骨架占位）" />
+  <div class="file-list">
+    <div class="toolbar">
+      <h2>文件列表</h2>
+      <div class="toolbar-right">
+        <el-radio-group v-model="query.type" @change="onTypeChange">
+          <el-radio-button value="all">全部</el-radio-button>
+          <el-radio-button value="image">图片</el-radio-button>
+          <el-radio-button value="video">视频</el-radio-button>
+          <el-radio-button value="pdf">PDF</el-radio-button>
+          <el-radio-button value="other">其他</el-radio-button>
+        </el-radio-group>
+        <el-input
+          v-model="searchInput"
+          class="search-input"
+          placeholder="搜索文件名"
+          clearable
+          @input="scheduleSearch"
+          @keyup.enter="applySearch"
+          @clear="applySearch"
+        >
+          <template #prefix>
+            <el-icon><Search /></el-icon>
+          </template>
+        </el-input>
+      </div>
+    </div>
+
+    <el-table
+      v-loading="loading"
+      :data="files"
+      row-key="id"
+      :default-sort="{ prop: 'createdAt', order: 'descending' }"
+      @sort-change="onSortChange"
+    >
+      <el-table-column prop="displayName" label="文件名" min-width="260" sortable="custom">
+        <template #default="{ row }">
+          <span class="file-name-cell">
+            <el-icon class="type-icon" :size="18">
+              <component :is="categoryIcon(asFile(row).category)" />
+            </el-icon>
+            <span class="file-name-text" :title="asFile(row).displayName">{{ asFile(row).displayName }}</span>
+          </span>
+        </template>
+      </el-table-column>
+      <el-table-column prop="size" label="大小" width="120" sortable="custom" align="right">
+        <template #default="{ row }">{{ formatBytes(asFile(row).size) }}</template>
+      </el-table-column>
+      <el-table-column label="上传人" width="140">
+        <template #default="{ row }">{{ asFile(row).uploaderUsername }}</template>
+      </el-table-column>
+      <el-table-column prop="createdAt" label="上传时间" width="180" sortable="custom">
+        <template #default="{ row }">{{ formatDateTime(asFile(row).createdAt) }}</template>
+      </el-table-column>
+      <el-table-column label="操作" width="200" fixed="right">
+        <template #default="{ row }">
+          <el-button link type="primary" @click="onPreview(asFile(row))">预览</el-button>
+          <a class="download-link" :href="downloadUrl(asFile(row))">下载</a>
+          <el-button link type="danger" @click="onDelete(asFile(row))">删除</el-button>
+        </template>
+      </el-table-column>
+      <template #empty>
+        <el-empty :description="hasFiles ? '暂无数据' : '暂无文件，点击右上角「上传」或拖拽文件到页面即可上传'" />
+      </template>
+    </el-table>
+
+    <div class="pagination">
+      <el-pagination
+        v-model:current-page="query.page"
+        v-model:page-size="query.pageSize"
+        :total="total"
+        :page-sizes="[10, 20, 50, 100]"
+        layout="total, sizes, prev, pager, next, jumper"
+        background
+        @current-change="onPageChange"
+        @size-change="onPageSizeChange"
+      />
+    </div>
   </div>
 </template>
+
+<style scoped>
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.toolbar h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.search-input {
+  width: 220px;
+}
+.file-name-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.type-icon {
+  color: #409eff;
+  flex-shrink: 0;
+}
+.file-name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.download-link {
+  color: #409eff;
+  text-decoration: none;
+  font-size: 13px;
+  margin: 0 8px;
+}
+.download-link:hover {
+  color: #66b1ff;
+}
+.pagination {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
+}
+</style>

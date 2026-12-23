@@ -149,7 +149,7 @@ onBeforeUnmount(() => {
           </el-dropdown>
         </div>
       </el-header>
-      <el-main>
+      <el-main :class="{ 'main-with-upload-panel': upload.files.length > 0 }">
         <router-view />
       </el-main>
     </el-container>
@@ -190,6 +190,10 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: flex-end;
+}
+/* 上传面板显示时给主内容区让出右侧空间，避免浮层面板遮挡表格操作列 */
+.main-with-upload-panel {
+  padding-right: 400px;
 }
 .header-right {
   display: flex;
