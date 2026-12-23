@@ -356,20 +356,21 @@
 
 ---
 
-## M8 删除（F-80 ~ F-82）
+## M8 删除（F-80 ~ F-82） ✅ 2026-12-23
 
-### T8-1 删除接口（F-80、F-81）
-- [ ] `DELETE /api/files/:id`：按 D16 建议执行——登录用户可删除任意文件；删除 = 删 DB 行 + 删 `data/files/` 磁盘文件（不可恢复，D11 无回收站）；操作写日志
-- [ ] 边界：文件不存在 404；删除失败的磁盘残留要记录日志（DB 删成功、盘删失败时日志告警，便于人工清理孤儿）
-- [ ] `POST /api/files/batch-delete`，body `{ ids: number[] }`（F-82 **P1**），逐个处理并返回成功/失败清单
+### T8-1 删除接口（F-80、F-81） ✅
+- [x] `DELETE /api/files/:id`（`files.controller.ts` + `files.service.ts`）：按 D16——任意登录用户可删除任意文件（子管理员删 admin 上传的文件实测通过）；删除 = 删 DB 行（`prisma.file.delete`，UploadTask.completedFileId 外键 ON DELETE SET NULL 自动置空）+ 删 `data/files/<storedName>` 磁盘文件（不可恢复，D11 无回收站）；操作写日志（audit `file_delete`：operatorId/operatorUsername/fileId/displayName/uploaderId）
+- [x] 边界：文件不存在 → 404「文件不存在」（重复删除同）；DB 删成功、盘删失败 → `logging.error` 告警（含 fileId/storedName/path，便于人工清理孤儿），接口仍成功；盘文件本就不存在（ENOENT）视为成功
+- [x] `POST /api/files/batch-delete`，body `{ ids: number[] }`（DTO：@IsArray @ArrayNotEmpty @ArrayMaxSize(1000) @IsInt each @Min each；F-82 P1）→ 逐个处理，不因个别失败中断，返回 `{ success: number[]; failed: { id, message }[] }`（不存在 id → failed『文件不存在』）
 
-**验收**：删除后列表消失、磁盘文件已删；批量删除部分失败时返回明细。
+**验收**：删除后列表消失、磁盘文件已删；批量删除部分失败时返回明细。（API 21 项断言全过：单删 code0/DB/磁盘/列表/后续 download+preview 404、重复删 404、子管理员删他人文件、批量 success/failed 明细、5 种校验 400、未登录 401、audit 4 条含 sub1）
 
-### T8-2 前端删除交互（F-80、F-82）
-- [ ] 删除按钮 → ElMessageBox 确认（文案含文件名，强调"删除后不可恢复"）→ 调接口 → 刷新列表
-- [ ] 表格多选列 + 工具栏"批量删除"（P1，一并做了）
+### T8-2 前端删除交互（F-80、F-82） ✅
+- [x] `api/files.ts`：`deleteFile(id)`、`batchDeleteFiles(ids)`（批量返回 {success, failed}）
+- [x] 列表页行删除按钮 → `ElMessageBox.confirm('确定要删除「文件名」吗？删除后不可恢复！', '删除文件', { type:'warning', confirmButtonText:'删除', cancelButtonText:'取消' })` → 调接口 → `ElMessage.success('已删除')` → 刷新列表（当前页删空且还有数据时自动回退一页）
+- [x] 表格多选列（`<el-table-column type="selection" width="48">` + `@selection-change`）+ 工具栏「批量删除（N）」按钮（未选择时禁用）→ 确认弹窗『确定要删除选中的 N 个文件吗？删除后不可恢复！』→ 调批量接口 → 成功提示 `已删除 N 个文件`，失败明细 `M 个文件删除失败（#id：原因；…）` → 清空选择 + 刷新列表
 
-**验收**：需求文档 9-7 通过；批量勾选删除正常。
+**验收**：需求文档 9-7 通过；批量勾选删除正常。（E2E 14 项全过：按钮初始禁用、单删取消保留/确认删除 DB+磁盘+列表消失、多选 2 个显示「批量删除（2）」、批量确认文案、批量删后 DB/磁盘清理、删空显示空态）
 
 ---
 

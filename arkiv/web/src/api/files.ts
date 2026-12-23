@@ -38,6 +38,21 @@ export function previewUrl(id: number): string {
   return `/api/files/${id}/preview`;
 }
 
+/** 删除文件（T8-1）：删除后不可恢复（DB 行 + 磁盘文件） */
+export function deleteFile(id: number): Promise<void> {
+  return http.delete(`/files/${id}`) as unknown as Promise<void>;
+}
+
+export interface BatchDeleteResult {
+  success: number[];
+  failed: { id: number; message: string }[];
+}
+
+/** 批量删除（T8-1/F-82）：逐个处理，返回成功/失败清单 */
+export function batchDeleteFiles(ids: number[]): Promise<BatchDeleteResult> {
+  return http.post('/files/batch-delete', { ids }) as unknown as Promise<BatchDeleteResult>;
+}
+
 /** 文件列表（T6-1）：分页/排序/类型筛选/关键字搜索；silent：轮询失败不弹提示 */
 export function listFiles(query: FileListQuery): Promise<FileListResult> {
   const params: Record<string, string | number> = {

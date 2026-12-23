@@ -153,9 +153,66 @@ async function onPreview(row: FileListItem): Promise<void> {
     // 点击关闭
   }
 }
-// 删除（M8 接入）
-function onDelete(row: FileListItem): void {
-  ElMessage.info(`「${row.displayName}」删除功能将在 M8 实现`);
+// ---- 删除（M8，F-80/F-82）：确认后删除不可恢复；批量删除逐个处理返回明细 ----
+const selectedIds = ref<number[]>([]);
+function onSelectionChange(rows: Record<PropertyKey, unknown>[]): void {
+  selectedIds.value = rows.map((row) => asFile(row).id);
+}
+
+async function refreshAfterDelete(): Promise<void> {
+  await fetchFiles();
+  // 当前页删除后为空且还有数据时回退一页
+  if (files.value.length === 0 && query.page > 1 && total.value > 0) {
+    query.page -= 1;
+    await fetchFiles();
+  }
+}
+
+async function onDelete(row: FileListItem): Promise<void> {
+  try {
+    await ElMessageBox.confirm(`确定要删除「${row.displayName}」吗？删除后不可恢复！`, '删除文件', {
+      type: 'warning',
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+    });
+  } catch {
+    return; // 取消
+  }
+  try {
+    await filesApi.deleteFile(row.id);
+    ElMessage.success('已删除');
+    await refreshAfterDelete();
+  } catch {
+    // 错误提示由 axios 拦截器统一处理
+  }
+}
+
+async function onBatchDelete(): Promise<void> {
+  if (selectedIds.value.length === 0) return;
+  const ids = [...selectedIds.value];
+  try {
+    await ElMessageBox.confirm(`确定要删除选中的 ${ids.length} 个文件吗？删除后不可恢复！`, '批量删除', {
+      type: 'warning',
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+    });
+  } catch {
+    return; // 取消
+  }
+  try {
+    const result = await filesApi.batchDeleteFiles(ids);
+    if (result.success.length > 0) {
+      ElMessage.success(`已删除 ${result.success.length} 个文件`);
+    }
+    if (result.failed.length > 0) {
+      const detail = result.failed.map((item) => `#${item.id}：${item.message}`).join('；');
+      ElMessage.warning(`${result.failed.length} 个文件删除失败（${detail}）`);
+    }
+    selectedIds.value = [];
+    await refreshAfterDelete();
+  } catch {
+    // 错误提示由 axios 拦截器统一处理
+  }
 }
 
 // ---- 表格 slot 的 row 是 DefaultRow（Record<PropertyKey, unknown>），统一收窄 ----
@@ -219,6 +276,9 @@ onBeforeUnmount(() => {
             <el-icon><Search /></el-icon>
           </template>
         </el-input>
+        <el-button type="danger" plain :disabled="selectedIds.length === 0" @click="onBatchDelete">
+          批量删除{{ selectedIds.length > 0 ? `（${selectedIds.length}）` : '' }}
+        </el-button>
       </div>
     </div>
 
@@ -228,7 +288,9 @@ onBeforeUnmount(() => {
       row-key="id"
       :default-sort="{ prop: 'createdAt', order: 'descending' }"
       @sort-change="onSortChange"
+      @selection-change="onSelectionChange"
     >
+      <el-table-column type="selection" width="48" />
       <el-table-column prop="displayName" label="文件名" min-width="260" sortable="custom">
         <template #default="{ row }">
           <span class="file-name-cell">
