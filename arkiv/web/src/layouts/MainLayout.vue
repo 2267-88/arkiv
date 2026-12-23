@@ -1,14 +1,36 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import ChangePasswordDialog from '../components/ChangePasswordDialog.vue';
 import { useAuthStore } from '../stores/auth';
 
 const auth = useAuthStore();
 const router = useRouter();
+const passwordDialogVisible = ref(false);
+const passwordChangeForced = ref(false);
 
-function onLogout(): void {
-  // T2-3 接入真实退出接口（POST /api/auth/logout）
-  auth.logout();
-  void router.replace('/login');
+// 首次登录（mustChangePassword=true）强提醒：强制弹出改密弹窗，修改前不可关闭
+watch(
+  () => auth.user?.mustChangePassword,
+  (mustChange) => {
+    if (mustChange) {
+      passwordChangeForced.value = true;
+      passwordDialogVisible.value = true;
+    } else if (passwordChangeForced.value) {
+      passwordChangeForced.value = false;
+    }
+  },
+  { immediate: true },
+);
+
+function openChangePassword(): void {
+  passwordChangeForced.value = false;
+  passwordDialogVisible.value = true;
+}
+
+async function onLogout(): Promise<void> {
+  await auth.logout();
+  await router.replace('/login');
 }
 </script>
 
@@ -38,6 +60,7 @@ function onLogout(): void {
             </span>
             <template #dropdown>
               <el-dropdown-menu>
+                <el-dropdown-item @click="openChangePassword">修改密码</el-dropdown-item>
                 <el-dropdown-item @click="onLogout">退出登录</el-dropdown-item>
               </el-dropdown-menu>
             </template>
@@ -49,6 +72,7 @@ function onLogout(): void {
       </el-main>
     </el-container>
   </el-container>
+  <ChangePasswordDialog v-model="passwordDialogVisible" :forced="passwordChangeForced" />
 </template>
 
 <style scoped>

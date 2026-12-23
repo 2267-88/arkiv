@@ -1,15 +1,19 @@
 import { resolve } from 'node:path';
 import { Module, ValidationPipe } from '@nestjs/common';
-import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
+import { AuthGuard } from './auth/auth.guard';
+import { AuthModule } from './auth/auth.module';
 import { HttpExceptionFilter } from './common/filter/http-exception.filter';
 import { HttpResponseInterceptor } from './common/interceptor/http-response.interceptor';
 import { AppConfigModule } from './config/app-config.module';
 import { validateEnv } from './config/env.validation';
+import { HealthController } from './health/health.controller';
 import { LoggingModule } from './logging/logging.module';
 import { SlowRequestLoggingInterceptor } from './logging/slow-request.interceptor';
+import { MaintenanceModule } from './maintenance/maintenance.module';
 import { PrismaModule } from './prisma/prisma.module';
-import { HealthController } from './health/health.controller';
 
 @Module({
   imports: [
@@ -25,6 +29,10 @@ import { HealthController } from './health/health.controller';
     LoggingModule,
     // M1：Prisma + MySQL（PrismaService 全局可注入）
     PrismaModule,
+    // M2：定时任务（每小时清理过期 Session 等）
+    ScheduleModule.forRoot(),
+    AuthModule,
+    MaintenanceModule,
   ],
   controllers: [HealthController],
   providers: [
@@ -37,6 +45,8 @@ import { HealthController } from './health/health.controller';
         transformOptions: { enableImplicitConversion: true },
       }),
     },
+    // T2-4：全局会话守卫（@Public 的接口与 /api/health、/api/docs 放行）
+    { provide: APP_GUARD, useClass: AuthGuard },
     // 全局异常过滤器：任何异常统一为 { code, message, data: null }，4xx/5xx 写日志
     { provide: APP_FILTER, useClass: HttpExceptionFilter },
     // 全局响应拦截器：成功统一为 { code: 0, message: 'ok', data }

@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { AppConfigService } from './config/app-config.service';
 import { LoggingService } from './logging/logging.service';
@@ -13,6 +14,9 @@ async function bootstrap(): Promise<void> {
   app.useLogger(logging);
   app.flushLogs();
   const logger = new Logger('Bootstrap');
+
+  // 解析 Cookie（fms_sid 会话，T2-1）
+  app.use(cookieParser());
 
   // 所有接口统一挂在 /api 前缀下（前端 Vite 代理与 Swagger 路径都按此约定）
   app.setGlobalPrefix('api');

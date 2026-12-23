@@ -104,52 +104,52 @@
 
 ---
 
-## M2 登录与账号（F-01 ~ F-06）
+## M2 登录与账号（F-01 ~ F-06） ✅ 2026-12-23
 
-### T2-1 密码加密与会话基础
-- [ ] 用 **bcryptjs**（纯 JS 实现，Windows 下不用编译原生模块；算法就是 bcrypt，满足 4.3）：`hash(password, 10)`、`compare`
-- [ ] 登录成功创建 Session 行，`Set-Cookie: fms_sid=<uuid>; HttpOnly; SameSite=Lax; Max-Age=24h`（`Secure` 参数留配置项，公网部署时开）
-- [ ] 密码规则：最短 8 位（放配置），前后端都校验
+### T2-1 密码加密与会话基础 ✅
+- [x] 用 **bcryptjs**（纯 JS 实现，Windows 下不用编译原生模块；算法就是 bcrypt，满足 4.3）：`hash(password, 10)`、`compare`
+- [x] 登录成功创建 Session 行，`Set-Cookie: fms_sid=<uuid>; HttpOnly; SameSite=Lax; Max-Age=24h`（`Secure` 参数留配置项 `COOKIE_SECURE`，公网部署时开）
+- [x] 密码规则：最短 8 位（放配置 `MIN_PASSWORD_LENGTH`，前后端都校验）
 
-**验收**：浏览器 DevTools 里能看到 HttpOnly Cookie，JS `document.cookie` 读不到。
+**验收**：浏览器 DevTools 里能看到 HttpOnly Cookie，JS `document.cookie` 读不到。（已验证 Cookie 响应头 `Max-Age=86400; Path=/; HttpOnly; SameSite=Lax`）
 
-### T2-2 登录接口 + 失败锁定（F-01、F-06）
-- [ ] `POST /api/auth/login`：用户名+密码；校验账号状态（DISABLED 拒绝并提示"账号已被禁用"）
-- [ ] 锁定逻辑：连续失败达 5 次（可配置）→ `lockedUntil = now + 15 分钟`（可配置），锁定期间即使密码正确也拒绝，返回剩余锁定时间；成功登录清零失败计数；锁定到期自动解锁
-- [ ] 失败原因不区分"用户不存在/密码错误"，统一提示"用户名或密码错误"（4.3 安全惯例）
+### T2-2 登录接口 + 失败锁定（F-01、F-06） ✅
+- [x] `POST /api/auth/login`：用户名+密码；校验账号状态（DISABLED 拒绝并提示"账号已被禁用"）
+- [x] 锁定逻辑：连续失败达 5 次（可配置 LOGIN_MAX_FAILS）→ `lockedUntil = now + 15 分钟`（可配置 LOCK_MINUTES），锁定期间即使密码正确也拒绝，返回剩余锁定时间（"账号被锁定，还剩 X 分钟"）；成功登录清零失败计数；锁定到期自动解锁
+- [x] 失败原因不区分"用户不存在/密码错误"，统一提示"用户名或密码错误"（4.3 安全惯例）
 
-**验收**：连续错 5 次被锁 15 分钟；锁定期内正确密码也被拒；换接口直接调用同样被拒（服务端校验）。
+**验收**：连续错 5 次被锁 15 分钟；锁定期内正确密码也被拒；换接口直接调用同样被拒（服务端校验）。（已验证：第 5 次返回 10002 锁定、锁定期内正确密码也返回 10002、改 lockedUntil 为过去时间后正确密码可登录并清零）
 
-### T2-3 退出登录（F-02）
-- [ ] `POST /api/auth/logout`：删除 Session 行 + 清 Cookie，立即失效
+### T2-3 退出登录（F-02） ✅
+- [x] `POST /api/auth/logout`：删除 Session 行 + 清 Cookie，立即失效
 
-**验收**：退出后带着旧 Cookie 调任何业务接口都返回 401。
+**验收**：退出后带着旧 Cookie 调任何业务接口都返回 401。（已验证：logout 返回 `Set-Cookie: fms_sid=; Expires=1970`，旧 Cookie 调 /api/auth/me 返回 401）
 
-### T2-4 会话守卫 + 过期（F-01、F-04）
-- [ ] 全局 `AuthGuard`：除 `/api/auth/login`、`/api/health`、`/api/docs` 外全部拦截；未登录一律 401
-- [ ] 每次请求校验：Cookie → Session 存在 → 未过期（24h，可配置）→ 用户 status=ACTIVE（禁用账号即使会话还在也拒绝，双保险）
-- [ ] 定时任务：每小时清理过期 Session 行（并入 T4-5 的定时任务也行）
+### T2-4 会话守卫 + 过期（F-01、F-04） ✅
+- [x] 全局 `AuthGuard`（APP_GUARD）：除 `/api/auth/login`、`/api/auth/logout`、`/api/health`、`/api/docs` 外全部拦截；未登录一律 401（`{code:40100}`）
+- [x] 每次请求校验：Cookie → Session 存在 → 未过期（24h，可配置）→ 用户 status=ACTIVE（禁用账号即使会话还在也拒绝，双保险；过期会话顺手删除）
+- [x] 定时任务：每小时清理过期 Session 行（`MaintenanceService`，@nestjs/schedule Cron EVERY_HOUR）
 
-**验收**：未登录 curl 直接访问列表/文件接口全部 401；超时后需要重新登录。
+**验收**：未登录 curl 直接访问列表/文件接口全部 401；超时后需要重新登录。（已验证 /api/auth/me 无 Cookie 401、过期会话 401 且被删、禁用账号登录 10003 且已有会话 401、/api/health 与 /api/docs 未登录可访问）
 
-### T2-5 修改自己的密码（F-05）
-- [ ] `PUT /api/auth/password`：原密码 + 新密码；验证原密码、新密码强度；改完使该用户**其他会话**失效（保留当前会话），并清掉 mustChangePassword 标记
+### T2-5 修改自己的密码（F-05） ✅
+- [x] `PUT /api/auth/password`：原密码 + 新密码；验证原密码（10005）、新密码强度（10004，至少 MIN_PASSWORD_LENGTH 位）；改完使该用户**其他会话**失效（保留当前会话），并清掉 mustChangePassword 标记
 
-**验收**：改密后旧会话（另一个浏览器）被踢下线；新密码能登录；原密码错误时拒绝。
+**验收**：改密后旧会话（另一个浏览器）被踢下线；新密码能登录；原密码错误时拒绝。（已验证：双会话 B 被踢 401，当前会话 A 保留且 mustChangePassword=false，旧密码登录 10001、新密码可登录）
 
-### T2-6 超级管理员初始化（F-03）
-- [ ] 启动时检查 users 表为空 → 自动创建超级管理员（用户名默认 `admin`，可配置）；密码取 `SUPER_ADMIN_INITIAL_PASSWORD`，没配置则随机生成并**打印在启动窗口**；`mustChangePassword=true`
-- [ ] 启动日志同时打印访问地址 `http://localhost:PORT`
+### T2-6 超级管理员初始化（F-03） ✅
+- [x] 启动时检查 users 表为空 → 自动创建超级管理员（用户名默认 `admin`，配置 `SUPER_ADMIN_USERNAME`）；密码取 `SUPER_ADMIN_INITIAL_PASSWORD`，没配置则随机生成（16 位）并**打印在启动窗口**；`mustChangePassword=true`（`AdminInitService`）
+- [x] 启动日志同时打印访问地址 `http://localhost:PORT`
 
-**验收**：空库启动 → 窗口里有账号密码；第二次启动不重复创建。
+**验收**：空库启动 → 窗口里有账号密码；第二次启动不重复创建。（已验证：空库启动日志出现"首次启动：已创建超级管理员账号：admin / 初始密码：xxx"；重启后不再创建且会话保持有效）
 
-### T2-7 前端登录与账号页面
-- [ ] 登录页：用户名+密码表单、错误提示（含"已锁定，还剩 X 分钟"）、登录成功进主页
-- [ ] 401 全局处理：跳登录页并提示"登录已过期"
-- [ ] 首次登录弹"请修改初始密码"强提醒（读 `/api/auth/me` 的 mustChangePassword）
-- [ ] 修改密码弹窗（原密码+新密码+确认），放右上角用户菜单；用户菜单含"退出登录"
+### T2-7 前端登录与账号页面 ✅
+- [x] 登录页：用户名+密码表单、错误提示（含"账号被锁定，还剩 X 分钟"，由 http 拦截器统一 ElMessage 展示）、登录成功进主页（支持 redirect 参数回跳）
+- [x] 401 全局处理：跳登录页并提示"登录已过期"（http.ts 拦截器；初始化探测 /auth/me 用 skipAuthRedirect 静默处理，不误弹"已过期"）
+- [x] 首次登录弹"请修改初始密码"强提醒（读 `/api/auth/me` 的 mustChangePassword；MainLayout 监听，强制弹窗不可关闭，改完才消失）
+- [x] 修改密码弹窗（原密码+新密码+确认，组件 `ChangePasswordDialog.vue`），放右上角用户菜单；用户菜单含"退出登录"（调真实接口后回登录页）；页面刷新由路由守卫调 /api/auth/me 恢复会话
 
-**验收**：需求文档 9-1、9-2 的登录部分可走通；未登录访问任何页面都到登录页。
+**验收**：需求文档 9-1、9-2 的登录部分可走通；未登录访问任何页面都到登录页。（浏览器实测：错误密码提示→初始密码登录→强制改密弹窗→两次密码不一致校验→改密成功→刷新保持登录→退出登录→新密码登录→手动改密弹窗打开/取消→清会话刷新回登录页）
 
 ---
 

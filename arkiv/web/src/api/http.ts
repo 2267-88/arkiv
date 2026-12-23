@@ -4,6 +4,13 @@ import 'element-plus/theme-chalk/el-message.css';
 import { router } from '../router';
 import { useAuthStore } from '../stores/auth';
 
+declare module 'axios' {
+  export interface AxiosRequestConfig {
+    /** 401 时不弹提示、不跳登录页（用于页面初始化时静默探测 /auth/me） */
+    skipAuthRedirect?: boolean;
+  }
+}
+
 /** 业务错误：HTTP 200 但 code !== 0（后端约定见 server/src/common/errors.ts） */
 export class BizError extends Error {
   constructor(
@@ -46,7 +53,7 @@ http.interceptors.response.use(
     if (!body || typeof body !== 'object' || !('code' in body)) return response;
     if (body.code === 0) return body.data as never;
     if (body.code === 40100) {
-      redirectToLogin('登录已过期，请重新登录');
+      if (!response.config.skipAuthRedirect) redirectToLogin('登录已过期，请重新登录');
     } else {
       ElMessage.error(body.message || '操作失败');
     }
@@ -55,7 +62,7 @@ http.interceptors.response.use(
   (error) => {
     const status: number | undefined = error.response?.status;
     if (status === 401) {
-      redirectToLogin('登录已过期，请重新登录');
+      if (!error.config?.skipAuthRedirect) redirectToLogin('登录已过期，请重新登录');
     } else if (status === 403) {
       ElMessage.error('没有权限执行此操作');
     } else {

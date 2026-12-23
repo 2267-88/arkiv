@@ -1,38 +1,56 @@
 import { defineStore } from 'pinia';
+import * as authApi from '../api/auth';
+import type { AuthUser } from '../api/auth';
 
-export interface AuthUser {
-  username: string;
-  /** SUPER_ADMIN | SUB_ADMIN */
-  role: string;
-  mustChangePassword: boolean;
-}
+export type { AuthUser };
 
 /**
- * 登录态（T0-5 骨架）：
- * M2 起 login() 调 POST /api/auth/login、me() 调 GET /api/auth/me，
- * 当前为占位（T2-7 替换），isAuthenticated 仅由模拟登录置位。
+ * 登录态（T2-7）：会话在 HttpOnly Cookie 里，页面刷新后由 fetchMe() 调 /api/auth/me 恢复。
  */
 export const useAuthStore = defineStore('auth', {
   state: () => ({
     user: null as AuthUser | null,
-    /** 占位：T2-7 用真实会话接口替换（页面刷新后由 /api/auth/me 恢复） */
     isAuthenticated: false,
+    /** 是否已尝试恢复登录态（路由守卫据此决定是否先调 fetchMe） */
+    initialized: false,
   }),
   getters: {
     isSuperAdmin: (state) => state.user?.role === 'SUPER_ADMIN',
   },
   actions: {
-    /** 占位（T2-7 替换为真实登录接口调用） */
-    simulateLogin(user: AuthUser): void {
+    async login(username: string, password: string): Promise<void> {
+      const user = await authApi.login(username, password);
       this.user = user;
       this.isAuthenticated = true;
+      this.initialized = true;
     },
-    logout(): void {
+    async fetchMe(): Promise<void> {
+      try {
+        const user = await authApi.me();
+        this.user = user;
+        this.isAuthenticated = true;
+      } catch {
+        this.user = null;
+        this.isAuthenticated = false;
+      } finally {
+        this.initialized = true;
+      }
+    },
+    async logout(): Promise<void> {
+      try {
+        await authApi.logout();
+      } catch {
+        // 退出接口失败也清本地登录态
+      }
       this.clear();
     },
     clear(): void {
       this.user = null;
       this.isAuthenticated = false;
+    },
+    /** 修改密码成功后同步 mustChangePassword 状态 */
+    markPasswordChanged(): void {
+      if (this.user) this.user.mustChangePassword = false;
     },
   },
 });

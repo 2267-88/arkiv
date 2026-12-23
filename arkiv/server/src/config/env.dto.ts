@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 
 /** 启动时必填、缺失直接报错的配置项 */
 export const REQUIRED_ENV_KEYS = ['DATABASE_URL'] as const;
@@ -23,6 +23,26 @@ export class EnvDto {
   @IsOptional()
   @IsString()
   SUPER_ADMIN_INITIAL_PASSWORD?: string;
+
+  /** 初始超级管理员用户名（仅空库首次启动创建，F-03） */
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(50)
+  SUPER_ADMIN_USERNAME: string = 'admin';
+
+  /** 密码最短长度（T2-1，前后端都校验） */
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(128)
+  MIN_PASSWORD_LENGTH: number = 8;
+
+  /** 会话 Cookie 是否带 Secure（公网 HTTPS 部署时设 true） */
+  @IsOptional()
+  @IsString()
+  @IsIn(['true', 'false'])
+  COOKIE_SECURE: string = 'false';
 
   /** 单文件上限，字节（默认 5GB，F-22/D12） */
   @Type(() => Number)

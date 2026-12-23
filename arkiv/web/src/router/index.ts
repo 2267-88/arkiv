@@ -30,13 +30,19 @@ export const router = createRouter({
   routes,
 });
 
-// 路由守卫：未登录一律去登录页（F-01；真实会话校验在 T2-4/T2-7 接入后生效）
-router.beforeEach((to) => {
+// 路由守卫（F-01）：首次进入时用 /api/auth/me 恢复会话；未登录一律去登录页
+router.beforeEach(async (to) => {
   const auth = useAuthStore();
+  if (!auth.initialized) {
+    await auth.fetchMe();
+  }
   if (to.meta.requiresAuth !== false && !auth.isAuthenticated) {
     return { path: '/login', query: { redirect: to.fullPath } };
   }
   if (to.meta.superAdminOnly && !auth.isSuperAdmin) {
+    return { path: '/' };
+  }
+  if (to.path === '/login' && auth.isAuthenticated) {
     return { path: '/' };
   }
   return true;

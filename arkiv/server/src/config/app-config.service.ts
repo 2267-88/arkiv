@@ -23,6 +23,21 @@ export class AppConfigService {
     return this.config.get('SUPER_ADMIN_INITIAL_PASSWORD', { infer: true }) ?? null;
   }
 
+  /** 初始超级管理员用户名（F-03） */
+  get superAdminUsername(): string {
+    return this.config.get('SUPER_ADMIN_USERNAME', { infer: true });
+  }
+
+  /** 密码最短长度（T2-1） */
+  get minPasswordLength(): number {
+    return this.config.get('MIN_PASSWORD_LENGTH', { infer: true });
+  }
+
+  /** 会话 Cookie 是否带 Secure（公网 HTTPS 部署时开） */
+  get cookieSecure(): boolean {
+    return this.config.get('COOKIE_SECURE', { infer: true }) === 'true';
+  }
+
   /** 单文件上限（字节） */
   get maxFileSize(): number {
     return this.config.get('MAX_FILE_SIZE', { infer: true });

@@ -1,10 +1,12 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Public } from '../auth/decorators/public.decorator';
 import { LoggingService } from '../logging/logging.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 @ApiTags('系统')
 @Controller('health')
+@Public()
 export class HealthController {
   constructor(
     private readonly prisma: PrismaService,
@@ -12,7 +14,7 @@ export class HealthController {
   ) {}
 
   @Get()
-  @ApiOperation({ summary: '健康检查' })
+  @ApiOperation({ summary: '健康检查（无需登录）' })
   async check(): Promise<{ status: string; db: 'ok' | 'fail'; diskFree: number | null }> {
     return {
       status: 'ok',
