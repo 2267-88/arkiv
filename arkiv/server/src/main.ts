@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
+import helmet from 'helmet';
 import { mkdirSync } from 'node:fs';
 import { AppModule } from './app.module';
 import { AppConfigService } from './config/app-config.service';
@@ -15,6 +16,30 @@ async function bootstrap(): Promise<void> {
   app.useLogger(logging);
   app.flushLogs();
   const logger = new Logger('Bootstrap');
+
+  // T9-1 安全响应头（helmet）：CSP 允许 Swagger UI 所需的内联脚本/样式与 data:/blob: 资源
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'", "'unsafe-inline'"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: ["'self'", 'data:', 'blob:'],
+          mediaSrc: ["'self'", 'blob:'],
+          connectSrc: ["'self'"],
+          workerSrc: ["'self'", 'blob:'],
+          fontSrc: ["'self'", 'data:'],
+          objectSrc: ["'none'"],
+        },
+      },
+    }),
+  );
+  // T9-1 CORS 仅允许本机来源（开发期 Vite 代理/生产同源；公网部署时再收紧 HTTPS）
+  app.enableCors({
+    origin: [/^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/],
+    credentials: true,
+  });
 
   // 解析 Cookie（fms_sid 会话，T2-1）
   app.use(cookieParser());

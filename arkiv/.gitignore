@@ -6,8 +6,9 @@ dist/
 build/
 *.tsbuildinfo
 
-# 测试覆盖率
+# 测试覆盖率与 e2e 临时数据
 coverage/
+server/test/.tmp-data/
 
 # 运行时数据：文件本体只存磁盘（丢失不可恢复，必须与 MySQL 一起备份，绝不进 git）
 data/

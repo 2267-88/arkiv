@@ -20,6 +20,13 @@ export default tseslint.config(
       '@typescript-eslint/no-explicit-any': 'warn',
     },
   },
+  // 纯 Node 脚本（scripts/*.cjs、test/e2e.cjs）使用 require，不做 TS ESM 限制
+  {
+    files: ['**/*.cjs'],
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off',
+    },
+  },
   // 放在最后：关闭所有与 Prettier 冲突的风格规则
   prettier,
 );
