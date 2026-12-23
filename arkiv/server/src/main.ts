@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
+import { mkdirSync } from 'node:fs';
 import { AppModule } from './app.module';
 import { AppConfigService } from './config/app-config.service';
 import { LoggingService } from './logging/logging.service';
@@ -34,6 +35,9 @@ async function bootstrap(): Promise<void> {
   SwaggerModule.setup('api/docs', app, document);
 
   const config = app.get(AppConfigService);
+  // 确保运行时数据目录存在（需求 5.3：data/files 已完成文件，data/uploads 未完成分片）
+  mkdirSync(config.filesDir, { recursive: true });
+  mkdirSync(config.uploadsDir, { recursive: true });
   await app.listen(config.port);
   logger.log(`接口已就绪: http://localhost:${config.port}/api/health`);
   logger.log(`接口文档:   http://localhost:${config.port}/api/docs`);

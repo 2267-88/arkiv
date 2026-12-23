@@ -179,58 +179,59 @@
 
 ---
 
-## M4 分片上传 · 后端（F-30 ~ F-43，F-20 ~ F-24 服务端）
+## M4 分片上传 · 后端（F-30 ~ F-43，F-20 ~ F-24 服务端） ✅ 2026-12-23
 
 > 本阶段是全项目重点。所有接口都在 AuthGuard 之后；上传任务归属 uploaderId。
 
-### T4-1 任务登记与进度查询（F-30、F-31、F-33、F-39）
-- [ ] `POST /api/uploads`（登记）：入参 `{ fingerprint, displayName, size, chunkSize, totalChunks }`；服务端校验 size ≤ 上限（F-22，超限明确报错）、chunkSize 与 totalChunks 一致性
-- [ ] 幂等：同 fingerprint+size 已有 UPLOADING 任务 → 直接返回该任务（不重复建）
-- [ ] 响应：`{ taskId, uploadedChunks: number[] }` —— **断点续传的关键**：前端只补缺失分片
-- [ ] `GET /api/uploads/by-fingerprint/:fingerprint`：刷新页面/重开浏览器后凭指纹找回任务和已传分片（F-31）
-- [ ] 磁盘预检（T4-6 一起做）：剩余空间 < size 时拒绝登记并明确提示"磁盘空间不足"
-- [ ] 建 `data/uploads/<taskId>/` 分片目录
+### T4-1 任务登记与进度查询（F-30、F-31、F-33、F-39） ✅
+- [x] `POST /api/uploads`（登记）：入参 `{ fingerprint, displayName, size, chunkSize, totalChunks }`；服务端校验 size ≤ 上限（F-22：10100「文件超过大小限制（最大 5 GB）」）、chunkSize 与 totalChunks 一致性（40001）
+- [x] 幂等：同 fingerprint+size（且同 uploaderId，防跨用户复用/越权）已有 UPLOADING 任务 → 直接返回该任务（不重复建）；分片参数变化时清空旧分片复用任务
+- [x] 响应：`{ taskId, uploadedChunks: number[] }` —— **断点续传的关键**：前端只补缺失分片
+- [x] `GET /api/uploads/by-fingerprint/:fingerprint`：凭指纹找回任务和已传分片（F-31），查不到返回 `null`（200），只查当前用户自己的任务
+- [x] 磁盘预检（T4-6）：剩余空间 < size 时拒绝登记并明确提示「磁盘空间不足：剩余 X，需要 Y」（10101）
+- [x] 建 `data/uploads/<taskId>/` 分片目录
 
-**验收**：登记两次同一文件返回同一个 taskId；人为插入部分分片记录后，登记响应里能看出缺哪些。
+**验收**：登记两次同一文件返回同一个 taskId；人为插入部分分片记录后，登记响应里能看出缺哪些。（已验证：两次登记同 taskId；传 1 片后再登记 uploadedChunks=[0]；by-fingerprint 返回进度；超限 10100；不一致 40001；非法 fingerprint 400）
 
-### T4-2 分片上传接口（F-32、F-42 P1）
-- [ ] `PUT /api/uploads/:taskId/chunks/:index`：**二进制 body**（Content-Length 即分片大小），流式写入 `data/uploads/<taskId>/<index>.part`，不整体进内存
-- [ ] 分片校验（F-42 P1，建议随本任务一起做）：请求头带 `X-Chunk-Md5`，服务端流式计算比对，不符返回错误让前端重传该块
-- [ ] 成功后写 UploadChunk 行；每次成功动作刷新任务 `updatedAt`（供过期清理判断"没有动作"）
-- [ ] 单分片大小超过 chunkSize + 容差 → 拒绝（防异常请求写爆磁盘）
-- [ ] ⚠️ Nest 默认 body 限制会拦二进制：对该路由单独放开 raw body（`rawBody: true` + 路由级大小限制，或用 Fastify adapter + `bodyLimit`）
+### T4-2 分片上传接口（F-32、F-42 P1） ✅
+- [x] `PUT /api/uploads/:taskId/chunks/:index`：**二进制 body**，流式写入 `data/uploads/<taskId>/<index>.part`（先写 `.tmp` 校验通过后 rename），不整体进内存（PUT+octet-stream 不经 body-parser，直接 pipeline 读 req 流）
+- [x] 分片校验（F-42）：请求头 `X-Chunk-Md5`，服务端流式 MD5 比对，不符 10103「分片校验失败，请重传该分片」并删临时文件
+- [x] 成功后 upsert UploadChunk 行（重复传同一 index 覆盖不报错）；每次成功动作刷新任务 `updatedAt`
+- [x] 单分片大小严格校验：期望大小按 index 计算（最后一片 = size - chunkSize*(totalChunks-1)），Content-Length/实际字节不符即 10103（防写爆磁盘）
+- [x] 二进制 body 处理：PUT + application/octet-stream 不经过 Express JSON body parser，直接流式读 req；无需额外 rawBody 配置
 
-**验收**：传 3 个分片后 `data/uploads/<taskId>/` 有 3 个文件、DB 有 3 行；篡改 MD5 会被拒；重复传同一 index 覆盖不报错。
+**验收**：传 3 个分片后 `data/uploads/<taskId>/` 有 3 个文件、DB 有 3 行；篡改 MD5 会被拒；重复传同一 index 覆盖不报错。（已验证：0/1/2/3.part 落盘、upload_chunks 行正确、篡改 MD5 10103 且文件不残留、重复传 0 号成功、越界 40001、任务不存在 10102、非属主 403）
 
-### T4-3 合并与校验（F-38、F-23）
-- [ ] `POST /api/uploads/:taskId/complete`：校验分片数量齐全 → 按 index 顺序**流式追加**合并（createReadStream 逐块 pipe 到目标写流，5GB 不得占满内存）
-- [ ] 合并后校验：文件实际大小 == 登记的 size，不一致 → 删掉成品、任务标记失败、返回明确错误（4.2：不出坏文件）
-- [ ] 通过 → 移入 `data/files/<随机名>`（uuid，无扩展名含义；4.3：原始名只存库）、写 File 行（displayName 重名自动 `(1)` 递增，F-23）、任务置 COMPLETED、删除分片目录
-- [ ] 合并过程加简单互斥（同一任务不能并发合并两次）
-- [ ] displayName 去重逻辑抽成独立函数并配套单元测试
+### T4-3 合并与校验（F-38、F-23） ✅
+- [x] `POST /api/uploads/:taskId/complete`：校验分片齐全（缺片返回 10104 及缺哪些 index）→ 按 index 顺序**流式追加**合并（createReadStream + write/drain 背压，5GB 不占满内存）
+- [x] 合并后校验：实际大小 == 登记 size，不一致 → 删成品、任务置 FAILED（新增枚举值，迁移 `add_failed_upload_status`）、清分片目录与分片行、返回 10104 → 不留坏文件/半成品（4.2）
+- [x] 通过 → 落盘 `data/files/<uuid>`（storedName，无扩展名含义）、写 File 行（ext/category/mimeType 由 file-type 工具识别；displayName 重名自动 `(1)` 递增，F-23）、任务置 COMPLETED + completedFileId、删除分片目录，全部在事务里
+- [x] 合并过程互斥（内存 Set，同一任务并发合并第二次返回 40900）
+- [x] displayName 去重逻辑独立函数 `common/utils/display-name.ts`（splitFileName/nextDisplayName）+ 单元测试 `display-name.spec.ts`（Jest + ts-jest 已配置，13 个用例全过）
+- [x] 1GB 实测：`big1gb.bin` 205 片（5MB）3 并发上传 72s → 合并 36s → 落盘 md5 与源文件一致；**服务进程内存合并前 84.1MB → 合并峰值 84.3MB**（流式，无膨胀）；分片目录已清空；DB File 行正确
 
-**验收**：传完一个 1GB 文件 → 列表接口能查到、磁盘文件大小与原文件一致、分片目录已清空、内存占用平稳（任务管理器观察）。
+**验收**：传完一个 1GB 文件 → 列表接口能查到（M6 才有列表接口，M4 用 DB 查询验证：files 表有 big1gb.bin）、磁盘文件大小与原文件一致（md5 一致）、分片目录已清空、内存占用平稳（任务管理器观察）。（另验证：缺片 10104、重复合并 40900、同名 test(1).bin 自动重命名）
 
-### T4-4 取消上传（F-34）
-- [ ] `DELETE /api/uploads/:taskId`：仅任务属主可取消；删除分片目录 + UploadChunk 行，任务置 CANCELED（F-38 规则：不留半成品）
-- [ ] 已 COMPLETED 的任务不允许取消
+### T4-4 取消上传（F-34） ✅
+- [x] `DELETE /api/uploads/:taskId`：仅任务属主可取消（非属主 403）；删除分片目录 + UploadChunk 行，任务置 CANCELED（F-38 规则：不留半成品）；重复取消幂等
+- [x] 已 COMPLETED / EXPIRED / FAILED 的任务不允许取消（40900）
 
-**验收**：传一半取消 → 分片目录被删、DB 无残留 UPLOADING 任务、文件列表无此文件。
+**验收**：传一半取消 → 分片目录被删、DB 无残留 UPLOADING 任务、文件列表无此文件。（已验证）
 
-### T4-5 定时清理任务（F-40、4.2 可靠性）
-- [ ] 引入 `@nestjs/schedule`，每小时执行：
-  - 过期上传任务：UPLOADING 且 `updatedAt` 超过 24h（可配置）→ 删分片目录、置 EXPIRED（F-40）
+### T4-5 定时清理任务（F-40、4.2 可靠性） ✅
+- [x] `@nestjs/schedule` 每小时执行（`MaintenanceService.runHourlyMaintenance`）：
+  - 过期上传任务：UPLOADING 且 `updatedAt` 超过 UPLOAD_EXPIRE_HOURS（24h 可配置）→ 删分片目录、清分片行、置 EXPIRED（F-40）
   - 孤儿分片目录：`data/uploads/` 下存在但 DB 无对应任务的目录（服务崩溃残留）→ 删除
   - 过期 Session 行 → 删除
-- [ ] 清理动作写日志（删了哪些任务、释放多少空间）
+- [x] 清理动作写日志（log + audit：清理了哪些任务 id、数量、释放字节数 freedBytes）
 
-**验收**：手工把某任务 updatedAt 改到 25h 前 → 下一轮清理后该任务 EXPIRED、分片被删。
+**验收**：手工把某任务 updatedAt 改到 25h 前 → 下一轮清理后该任务 EXPIRED、分片被删。（已验证：SQL 改 updatedAt 25h 前 + 直接调用 MaintenanceService：任务 EXPIRED、目录/分片/过期会话清理、孤儿目录清理、日志含释放 75 B / 500 B）
 
-### T4-6 磁盘空间检查（3.4.4）
-- [ ] 工具函数：`fs.statfs`（Node 22 支持）查 `data/` 所在盘剩余空间
-- [ ] 登记时：剩余 < 文件大小 → 拒绝并提示；合并前再查一次（分片本身已占空间，按"剩余 < 文件大小"兜底）
+### T4-6 磁盘空间检查（3.4.4） ✅
+- [x] 工具函数 `common/utils/disk.ts`：`fs/promises.statfs` 查目录所在盘剩余空间（目录不存在回退父目录），`formatBytes` 人性化显示
+- [x] 登记时：剩余 < 文件大小 → 10101 拒绝并提示；合并前再查一次（剩余 < size 兜底）；`/api/health` 的 diskFree 已改为真实字节数（T0-2 占位补齐）
 
-**验收**：造一个比剩余空间大的假上传 → 登记被拒且提示明确。
+**验收**：造一个比剩余空间大的假上传 → 登记被拒且提示明确。（已验证：env 覆盖 MAX_FILE_SIZE 起 3001 实例，登记 100TB 文件 → 10101「磁盘空间不足：剩余 51.5 GB，需要 90.9 TB」）
 
 ---
 

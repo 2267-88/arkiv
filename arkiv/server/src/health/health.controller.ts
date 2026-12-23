@@ -1,6 +1,8 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Public } from '../auth/decorators/public.decorator';
+import { getDiskFreeBytes } from '../common/utils/disk';
+import { AppConfigService } from '../config/app-config.service';
 import { LoggingService } from '../logging/logging.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -10,6 +12,7 @@ import { PrismaService } from '../prisma/prisma.service';
 export class HealthController {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly config: AppConfigService,
     private readonly logging: LoggingService,
   ) {}
 
@@ -18,9 +21,8 @@ export class HealthController {
   async check(): Promise<{ status: string; db: 'ok' | 'fail'; diskFree: number | null }> {
     return {
       status: 'ok',
-      // db：真实查询数据库（T1-2 起）；diskFree：T4-6 补（fs.statfs）
       db: await this.checkDb(),
-      diskFree: null,
+      diskFree: await this.checkDiskFree(),
     };
   }
 
@@ -33,6 +35,17 @@ export class HealthController {
       const stack = error instanceof Error ? error.stack : undefined;
       this.logging.error(`健康检查数据库连接失败: ${message}`, stack, 'Health');
       return 'fail';
+    }
+  }
+
+  /** 数据目录所在磁盘剩余字节数（T4-6） */
+  private async checkDiskFree(): Promise<number | null> {
+    try {
+      return await getDiskFreeBytes(this.config.dataDir);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logging.warn(`健康检查磁盘空间失败: ${message}`, 'Health');
+      return null;
     }
   }
 }

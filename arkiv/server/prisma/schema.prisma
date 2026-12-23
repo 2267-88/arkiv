@@ -32,6 +32,7 @@ enum UploadStatus {
   COMPLETED
   CANCELED
   EXPIRED
+  FAILED
 }
 
 /// 账号（F-01~F-13）。不提供删除账号（D13），用 status=DISABLED 代替

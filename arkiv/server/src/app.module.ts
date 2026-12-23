@@ -15,6 +15,7 @@ import { LoggingModule } from './logging/logging.module';
 import { SlowRequestLoggingInterceptor } from './logging/slow-request.interceptor';
 import { MaintenanceModule } from './maintenance/maintenance.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { UploadsModule } from './uploads/uploads.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
@@ -37,6 +38,8 @@ import { UsersModule } from './users/users.module';
     MaintenanceModule,
     // M3：用户管理（仅超管）
     UsersModule,
+    // M4：分片上传（登记/分片/合并/取消）
+    UploadsModule,
   ],
   controllers: [HealthController],
   providers: [

@@ -10,6 +10,7 @@
     "start:dev": "nest start --watch",
     "build": "nest build",
     "start:prod": "node dist/main.js",
+    "test": "jest",
     "lint": "eslint .",
     "format": "prettier --write src/"
   },
@@ -35,12 +36,15 @@
     "@nestjs/cli": "^12.0.0",
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.0",
+    "@types/jest": "^30.0.0",
     "@types/node": "^22.0.0",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "globals": "^17.15.1",
+    "jest": "^30.5.2",
     "prettier": "^3.10.3",
     "prisma": "^6.19.3",
+    "ts-jest": "^29.4.15",
     "typescript": "^5.7.0",
     "typescript-eslint": "^8.77.0"
   }
