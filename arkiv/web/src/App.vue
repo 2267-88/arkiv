@@ -5,15 +5,5 @@
 </template>
 
 <style>
-html,
-body,
-#app {
-  height: 100%;
-  margin: 0;
-  padding: 0;
-}
-body {
-  font-family: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
-  background-color: #f5f7fa;
-}
+/* 基础排版与配色统一在 src/theme/theme.css（三主题变量），这里不再写死颜色 */
 </style>

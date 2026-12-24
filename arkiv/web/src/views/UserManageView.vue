@@ -242,8 +242,9 @@ function formatDateTime(value: string): string {
 .toolbar h2 {
   margin: 0;
   font-size: 20px;
+  color: var(--app-text);
 }
 .muted {
-  color: #909399;
+  color: var(--app-text-muted);
 }
 </style>

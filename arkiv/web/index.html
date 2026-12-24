@@ -1,9 +1,23 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="theme-light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>文件管理系统</title>
+    <script>
+      // 应用加载前先恢复上次选择的主题（浅色/暖色/暗色），避免首屏闪白/闪黑
+      (function () {
+        try {
+          var t = localStorage.getItem('arkiv-theme');
+          if (t === 'warm' || t === 'dark') {
+            var root = document.documentElement;
+            root.classList.remove('theme-light');
+            root.classList.add('theme-' + t);
+            if (t === 'dark') root.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

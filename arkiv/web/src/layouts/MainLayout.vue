@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { Folder } from '@element-plus/icons-vue';
 import ChangePasswordDialog from '../components/ChangePasswordDialog.vue';
+import ThemeSwitch from '../components/ThemeSwitch.vue';
 import UploadPanel from '../components/UploadPanel.vue';
 import { useAuthStore } from '../stores/auth';
 import { useUploadStore } from '../stores/upload';
@@ -107,7 +109,12 @@ onBeforeUnmount(() => {
 <template>
   <el-container class="main-layout">
     <el-aside width="200px" class="main-aside">
-      <div class="logo">arkiv</div>
+      <div class="logo">
+        <span class="logo-mark">
+          <el-icon :size="17"><Folder /></el-icon>
+        </span>
+        <span class="logo-text">arkiv</span>
+      </div>
       <el-menu :default-active="$route.path" router class="side-menu">
         <el-menu-item index="/">
           <el-icon><Document /></el-icon>
@@ -123,6 +130,7 @@ onBeforeUnmount(() => {
     <el-container>
       <el-header class="main-header">
         <div class="header-right">
+          <ThemeSwitch />
           <el-button type="primary" size="small" @click="pickFiles">
             <el-icon><Upload /></el-icon>
             上传
@@ -169,27 +177,56 @@ onBeforeUnmount(() => {
   height: 100%;
 }
 .main-aside {
-  background-color: #fff;
-  border-right: 1px solid #e4e7ed;
+  background-color: var(--app-aside-bg);
+  border-right: 1px solid var(--app-border);
+  transition: background-color 0.3s ease, border-color 0.3s ease;
 }
 .logo {
   height: 60px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 22px;
+  gap: 8px;
+}
+.logo-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: #fff;
+  background: var(--app-logo-gradient);
+}
+.logo-text {
+  font-size: 20px;
   font-weight: 700;
-  color: #409eff;
+  letter-spacing: 0.03em;
+  background: var(--app-logo-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 .side-menu {
   border-right: none;
+  background-color: transparent;
+}
+.side-menu :deep(.el-menu-item) {
+  margin: 4px 10px;
+  border-radius: 8px;
+  height: 44px;
+}
+.side-menu :deep(.el-menu-item.is-active) {
+  background: var(--el-color-primary-light-9);
 }
 .main-header {
-  background-color: #fff;
-  border-bottom: 1px solid #e4e7ed;
+  background-color: var(--app-header-bg);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--app-border);
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  transition: background-color 0.3s ease, border-color 0.3s ease;
 }
 /* 上传面板显示时给主内容区让出右侧空间，避免浮层面板遮挡表格操作列 */
 .main-with-upload-panel {
@@ -198,7 +235,7 @@ onBeforeUnmount(() => {
 .header-right {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
 }
 .hidden-file-input {
   display: none;
@@ -208,14 +245,14 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: #303133;
+  color: var(--app-text);
 }
 .drop-overlay {
   position: fixed;
   inset: 0;
   z-index: 2000;
-  background: rgba(64, 158, 255, 0.12);
-  border: 2px dashed #409eff;
+  background: var(--app-login-glow-a);
+  border: 2px dashed var(--el-color-primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -224,10 +261,10 @@ onBeforeUnmount(() => {
 .drop-overlay-inner {
   font-size: 20px;
   font-weight: 600;
-  color: #409eff;
-  background: #fff;
+  color: var(--el-color-primary);
+  background: var(--app-card-bg);
   padding: 16px 32px;
-  border-radius: 8px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+  border-radius: 10px;
+  box-shadow: var(--app-shadow-float);
 }
 </style>

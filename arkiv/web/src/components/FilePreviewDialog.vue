@@ -185,7 +185,7 @@ function onClosed(): void {
   white-space: nowrap;
   font-size: 15px;
   font-weight: 600;
-  color: #303133;
+  color: var(--app-text);
 }
 .preview-header-actions {
   display: flex;
@@ -193,7 +193,7 @@ function onClosed(): void {
   gap: 12px;
 }
 .preview-download-link {
-  color: #409eff;
+  color: var(--el-color-primary);
   text-decoration: none;
   font-size: 13px;
 }
@@ -215,13 +215,13 @@ function onClosed(): void {
   flex-wrap: wrap;
   gap: 8px;
   padding: 8px 16px;
-  border-bottom: 1px solid #e4e7ed;
-  background: #fff;
+  border-bottom: 1px solid var(--app-border);
+  background: var(--app-card-bg);
 }
 .image-counter,
 .zoom-indicator {
   font-size: 13px;
-  color: #606266;
+  color: var(--app-text-secondary);
   min-width: 48px;
   text-align: center;
 }
@@ -266,10 +266,10 @@ function onClosed(): void {
   font-size: 15px;
 }
 .preview-download-btn {
-  color: #409eff;
+  color: var(--el-color-primary);
   text-decoration: none;
   font-size: 14px;
-  border: 1px solid #409eff;
+  border: 1px solid var(--el-color-primary);
   border-radius: 4px;
   padding: 6px 16px;
 }
@@ -285,7 +285,8 @@ function onClosed(): void {
 .el-dialog.preview-dialog .el-dialog__header {
   padding: 12px 16px;
   margin-right: 0;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid var(--app-border);
+  background: var(--app-card-bg);
 }
 .el-dialog.preview-dialog .el-dialog__body {
   padding: 0;

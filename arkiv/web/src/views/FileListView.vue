@@ -340,6 +340,16 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.file-list :deep(.el-table) {
+  --el-table-header-bg-color: var(--el-fill-color-light);
+  --el-table-header-text-color: var(--app-text-secondary);
+  --el-table-border-color: var(--app-border-soft);
+  --el-table-row-hover-bg-color: var(--el-color-primary-light-9);
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  box-shadow: var(--app-shadow);
+  overflow: hidden;
+}
 .toolbar {
   display: flex;
   justify-content: space-between;
@@ -351,6 +361,7 @@ onBeforeUnmount(() => {
 .toolbar h2 {
   margin: 0;
   font-size: 20px;
+  color: var(--app-text);
 }
 .toolbar-right {
   display: flex;
@@ -369,7 +380,7 @@ onBeforeUnmount(() => {
   max-width: 100%;
 }
 .type-icon {
-  color: #409eff;
+  color: var(--el-color-primary);
   flex-shrink: 0;
 }
 .file-name-text {
@@ -378,13 +389,13 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 .download-link {
-  color: #409eff;
+  color: var(--el-color-primary);
   text-decoration: none;
   font-size: 13px;
   margin: 0 8px;
 }
 .download-link:hover {
-  color: #66b1ff;
+  color: var(--el-color-primary-light-3);
 }
 .pagination {
   margin-top: 16px;

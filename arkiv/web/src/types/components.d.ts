@@ -42,6 +42,7 @@ declare module 'vue' {
     PdfPreview: typeof import('./../components/PdfPreview.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    ThemeSwitch: typeof import('./../components/ThemeSwitch.vue')['default']
     UploadPanel: typeof import('./../components/UploadPanel.vue')['default']
   }
   export interface GlobalDirectives {

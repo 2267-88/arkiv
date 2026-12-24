@@ -118,8 +118,8 @@ function progressStatus(item: UploadItem): 'success' | 'exception' | 'warning' |
   max-height: calc(100vh - 100px);
   display: flex;
   flex-direction: column;
-  background: #fff;
-  border: 1px solid #e4e7ed;
+  background: var(--app-card-bg);
+  border: 1px solid var(--app-border);
   border-radius: 8px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
   z-index: 1500;
@@ -129,12 +129,12 @@ function progressStatus(item: UploadItem): 'success' | 'exception' | 'warning' |
   align-items: center;
   justify-content: space-between;
   padding: 10px 14px;
-  border-bottom: 1px solid #ebeef5;
+  border-bottom: 1px solid var(--app-border-soft);
 }
 .panel-title {
   font-weight: 600;
   font-size: 14px;
-  color: #303133;
+  color: var(--app-text);
 }
 .panel-body {
   overflow-y: auto;
@@ -142,7 +142,7 @@ function progressStatus(item: UploadItem): 'success' | 'exception' | 'warning' |
 }
 .upload-row {
   padding: 8px 0;
-  border-bottom: 1px solid #f2f6fc;
+  border-bottom: 1px solid var(--app-border-soft);
 }
 .upload-row:last-child {
   border-bottom: none;
@@ -161,12 +161,12 @@ function progressStatus(item: UploadItem): 'success' | 'exception' | 'warning' |
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
-  color: #303133;
+  color: var(--app-text);
 }
 .row-meta {
   margin-top: 4px;
   font-size: 12px;
-  color: #606266;
+  color: var(--app-text-secondary);
   min-height: 16px;
 }
 .row-error {
