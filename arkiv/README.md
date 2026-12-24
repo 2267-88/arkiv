@@ -53,6 +53,14 @@ arkiv/
 
 > 停止服务：按 `Ctrl+C` 或直接关闭启动窗口即可（脚本直接前台运行 `node`）。
 > 首次启动需安装依赖和构建，耗时较长（几分钟）；之后每次启动只需几秒。
+> 启动窗口已自动禁用"快速编辑"（QuickEdit）：在窗口里点鼠标不会冻结服务；最小化到任务栏即可。
+
+### 开机自启（可选）
+
+已按用户要求配置（本机）：Windows「启动」文件夹里放有 `arkiv.lnk`（目标 `scripts\start.bat`，最小化启动）。
+开机登录后服务自动在后台启动（任务栏可见最小化的 arkiv 窗口），直接打开 http://localhost:3000 即可，无需手动双击。
+MySQL 服务（MySQL80）已设置为开机自动启动。取消自启：删除
+`C:\Users\<用户名>\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\arkiv.lnk` 即可。
 
 ### 开发模式
 
