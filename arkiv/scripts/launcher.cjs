@@ -51,6 +51,31 @@ function main() {
     die(`当前 Node.js 版本为 v${process.versions.node}，需要 Node.js 22 或更高版本。`);
   }
 
+  // Windows 控制台：禁用 QuickEdit 选择模式。
+  // 默认配置下，在窗口里单击/拖动鼠标会进入"选择"状态，此时任何控制台输出都会阻塞 → 服务整个卡死（浏览器一直转圈）。
+  // 禁用后点击窗口不会再冻结服务（右键粘贴等操作不受影响）。
+  if (isWin) {
+    try {
+      spawnSync(
+        'powershell',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          [
+            '$sig="[DllImport(`"kernel32.dll`")] public static extern IntPtr GetStdHandle(int n); [DllImport(`"kernel32.dll`")] public static extern bool GetConsoleMode(IntPtr h, out uint m); [DllImport(`"kernel32.dll`")] public static extern bool SetConsoleMode(IntPtr h, uint m);"',
+            '$t=Add-Type -MemberDefinition $sig -Name Con -Namespace Win32Con -PassThru',
+            '$h=$t::GetStdHandle(-10); $m=0; [void]$t::GetConsoleMode($h,[ref]$m)',
+            '[void]$t::SetConsoleMode($h,(($m -band -bnot 64) -bor 128))',
+          ].join('; '),
+        ],
+        { stdio: 'ignore', windowsHide: true },
+      );
+    } catch {
+      // 禁用失败不影响启动
+    }
+  }
+
   // 1) 检查 server/.env
   const envPath = path.join(serverDir, '.env');
   const envExamplePath = path.join(serverDir, '.env.example');
