@@ -17,13 +17,14 @@ async function bootstrap(): Promise<void> {
   app.flushLogs();
   const logger = new Logger('Bootstrap');
 
-  // T9-1 安全响应头（helmet）：CSP 允许 Swagger UI 所需的内联脚本/样式与 data:/blob: 资源
+  // T9-1 安全响应头（helmet）：CSP 允许 Swagger UI 所需的内联脚本/样式与 data:/blob: 资源；
+  // 前端在 Web Worker 中用 hash-wasm 计算 MD5（WebAssembly），需 wasm-unsafe-eval（比 unsafe-eval 安全）
   app.use(
     helmet({
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
-          scriptSrc: ["'self'", "'unsafe-inline'"],
+          scriptSrc: ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'"],
           styleSrc: ["'self'", "'unsafe-inline'"],
           imgSrc: ["'self'", 'data:', 'blob:'],
           mediaSrc: ["'self'", 'blob:'],

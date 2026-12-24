@@ -3,6 +3,7 @@ import { Module, ValidationPipe } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
+import { ServeStaticModule } from '@nestjs/serve-static';
 import { AuthGuard } from './auth/auth.guard';
 import { AuthModule } from './auth/auth.module';
 import { RolesGuard } from './auth/roles.guard';
@@ -29,6 +30,12 @@ import { UsersModule } from './users/users.module';
       validate: validateEnv,
     }),
     AppConfigModule,
+    // T10-1：生产模式单端口同时服务 API 与前端静态文件（web/dist，SPA history 路由回退到 index.html）
+    // /api/* 全部交给 Nest 路由；web/dist 不存在时（开发模式）只影响页面请求，不影响 API
+    ServeStaticModule.forRoot({
+      rootPath: resolve(__dirname, '..', '..', 'web', 'dist'),
+      exclude: /^\/api(\/|$)/,
+    }),
     // T0-4：winston 日志（文件按天轮转 + 控制台）
     LoggingModule,
     // M1：Prisma + MySQL（PrismaService 全局可注入）

@@ -422,7 +422,7 @@
 ## M10 启动脚本、文档与验收走查（5.2、5.4、第 9 章）
 
 ### T10-1 一键启动（5.2）
-- [ ] `scripts/start.bat`（双击启动，`chcp 65001` 防中文乱码）：
+- [x] `scripts/start.bat`（双击启动，`chcp 65001` 防中文乱码）：
   1. 检查 node/npm 可用
   2. `server/`、`web/` 无 node_modules 时自动 `npm install`（首次较慢，之后秒过）
   3. `prisma migrate deploy`（建表/升级，不丢数据）
@@ -430,24 +430,24 @@
   5. `web/` 无 dist 时先 build（首次；之后跳过）
   6. 启动 NestJS（生产模式，**单端口**同时服务 API 和前端静态文件——`ServeStaticModule` 指向 `web/dist`）
   7. 窗口打印访问地址和初始管理员密码（仅首次）
-- [ ] `scripts/dev.bat`：开发模式（server `start:dev` + web `dev` 双进程，Vite 代理已配好 T0-5）
-- [ ] 关闭窗口即停止服务（bat 直接前台运行 node）
+- [x] `scripts/dev.bat`：开发模式（server `start:dev` + web `dev` 双进程，Vite 代理已配好 T0-5）
+- [x] 关闭窗口即停止服务（bat 直接前台运行 node）
 
 **验收**：需求文档 9-1；模拟全新环境（删 node_modules 和 dist）双击 start.bat 一路自动完成。
 
 ### T10-2 文档（4.2、5.4）
-- [ ] `README.md`：项目简介、启动步骤、常用配置项说明（对照 T0-3 的 .env）、常见问题
-- [ ] 备份与恢复说明：`mysqldump -uroot -p file_system > backup.sql`（注明本机 MySQL bin 路径，如 `C:\Program Files\MySQL\MySQL Server 8.0\bin`）+ 拷贝 `data/` 文件夹；恢复 = 反向导入 + 放回 data；强调 **data 与数据库必须一起备份**（5.4）
-- [ ] 迁移服务器概要（指向需求文档第 6 章，部署方案到时再出）
-- [ ] 接口文档入口（/api/docs）写进 README
+- [x] `README.md`：项目简介、启动步骤、常用配置项说明（对照 T0-3 的 .env）、常见问题
+- [x] 备份与恢复说明：`mysqldump -uroot -p file_system > backup.sql`（注明本机 MySQL bin 路径，如 `C:\Program Files\MySQL\MySQL Server 8.0\bin`）+ 拷贝 `data/` 文件夹；恢复 = 反向导入 + 放回 data；强调 **data 与数据库必须一起备份**（5.4）
+- [x] 迁移服务器概要（指向需求文档第 6 章，部署方案到时再出）
+- [x] 接口文档入口（/api/docs）写进 README
 
 **验收**：照 README 从零操作能跑起来；备份恢复按文档演练一次成功。
 
 ### T10-3 验收走查（第 9 章 15 条）
-- [ ] 基本功能 1~9 逐条过（启动、账号、上传任意格式、列表排序、三类预览、下载一致、删除确认、未登录拦截、禁用账号）
-- [ ] 大文件 10~15 逐条过（1GB+ 进度/不卡顿、暂停继续、刷新续传、断网续传、完整性比对、取消无残留）
-- [ ] 下载文件与原文件比对（哈希一致）
-- [ ] 全部通过后把结果记录在本文档下方或单独验收记录
+- [x] 基本功能 1~9 逐条过（启动、账号、上传任意格式、列表排序、三类预览、下载一致、删除确认、未登录拦截、禁用账号）
+- [x] 大文件 10~15 逐条过（1GB+ 进度/不卡顿、暂停继续、刷新续传、断网续传、完整性比对、取消无残留）
+- [x] 下载文件与原文件比对（哈希一致）
+- [x] 全部通过后把结果记录在本文档下方或单独验收记录
 
 ### T10-4 秒传（F-43 **P2**，可选）
 - [ ] 登记时若服务端已有 **COMPLETED 且 fingerprint 相同** 的文件 → 不传分片，直接创建 File 记录返回完成
